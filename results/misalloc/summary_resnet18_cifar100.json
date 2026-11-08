@@ -1,0 +1,210 @@
+{
+ "description": "Mis-allocated start (scripts/make_misalloc_widths.py): ResNet-18/CIFAR-100 at the dense count with stage 1 at 16, stage 2 at 32, stage 4 at 541 channels; TSR at 85% of the dense count with growth (misalloc_released) and without (misalloc_off), their C2 retrains, and the start trained as is (misalloc_static). Full checkpoints and decision logs are kept outside the repo.",
+ "tap_modules": {
+  "1": "layer1.0.conv1",
+  "3": "layer1.1.conv1",
+  "4": "stage-1 trunk (conv1, layer1.*.conv2)",
+  "5": "layer2.0.conv1",
+  "8": "layer2.1.conv1",
+  "9": "stage-2 trunk",
+  "10": "layer3.0.conv1",
+  "13": "layer3.1.conv1",
+  "14": "stage-3 trunk",
+  "15": "layer4.0.conv1",
+  "18": "layer4.1.conv1",
+  "19": "stage-4 trunk"
+ },
+ "kappa_params_per_channel_at_start": {
+  "1": 290,
+  "3": 290,
+  "4": 929,
+  "5": 434,
+  "8": 578,
+  "9": 3446,
+  "10": 2594,
+  "13": 4610,
+  "14": 12360,
+  "15": 7175,
+  "18": 9740,
+  "19": 14969
+ },
+ "final_widths": {
+  "misalloc_off_s42.pt": {
+   "1": 16,
+   "3": 15,
+   "4": 16,
+   "5": 32,
+   "8": 31,
+   "9": 32,
+   "10": 256,
+   "13": 255,
+   "14": 256,
+   "15": 541,
+   "18": 465,
+   "19": 470
+  },
+  "misalloc_off_s43.pt": {
+   "1": 15,
+   "3": 16,
+   "4": 16,
+   "5": 32,
+   "8": 32,
+   "9": 32,
+   "10": 256,
+   "13": 255,
+   "14": 256,
+   "15": 540,
+   "18": 463,
+   "19": 472
+  },
+  "misalloc_off_s44.pt": {
+   "1": 16,
+   "3": 15,
+   "4": 16,
+   "5": 32,
+   "8": 32,
+   "9": 32,
+   "10": 256,
+   "13": 256,
+   "14": 256,
+   "15": 541,
+   "18": 464,
+   "19": 470
+  },
+  "misalloc_released_s42.pt": {
+   "1": 188,
+   "3": 16,
+   "4": 16,
+   "5": 32,
+   "8": 32,
+   "9": 32,
+   "10": 256,
+   "13": 256,
+   "14": 256,
+   "15": 540,
+   "18": 455,
+   "19": 473
+  },
+  "misalloc_released_s43.pt": {
+   "1": 181,
+   "3": 15,
+   "4": 16,
+   "5": 32,
+   "8": 32,
+   "9": 32,
+   "10": 256,
+   "13": 255,
+   "14": 256,
+   "15": 541,
+   "18": 463,
+   "19": 468
+  },
+  "misalloc_released_s44.pt": {
+   "1": 177,
+   "3": 15,
+   "4": 16,
+   "5": 32,
+   "8": 32,
+   "9": 32,
+   "10": 256,
+   "13": 256,
+   "14": 256,
+   "15": 540,
+   "18": 457,
+   "19": 472
+  }
+ },
+ "mechanics": {
+  "misalloc_off_s42_decisions.jsonl": {
+   "births_by_tap": {},
+   "prunes_by_tap": {
+    "18": 76,
+    "19": 71,
+    "8": 1,
+    "13": 1,
+    "3": 1
+   },
+   "actions": {
+    "pure_prune": 150,
+    "none": 244
+   }
+  },
+  "misalloc_off_s43_decisions.jsonl": {
+   "births_by_tap": {},
+   "prunes_by_tap": {
+    "18": 78,
+    "19": 69,
+    "15": 1,
+    "1": 1,
+    "13": 1
+   },
+   "actions": {
+    "pure_prune": 150,
+    "none": 241
+   }
+  },
+  "misalloc_off_s44_decisions.jsonl": {
+   "births_by_tap": {},
+   "prunes_by_tap": {
+    "18": 77,
+    "19": 71,
+    "3": 1
+   },
+   "actions": {
+    "pure_prune": 149,
+    "none": 241
+   }
+  },
+  "misalloc_released_s42_decisions.jsonl": {
+   "births_by_tap": {
+    "1": 245
+   },
+   "prunes_by_tap": {
+    "18": 86,
+    "19": 68,
+    "15": 1,
+    "1": 73
+   },
+   "actions": {
+    "pure_prune": 151,
+    "exchange": 77,
+    "pure_grow": 168,
+    "none": 1
+   }
+  },
+  "misalloc_released_s43_decisions.jsonl": {
+   "births_by_tap": {
+    "1": 242
+   },
+   "prunes_by_tap": {
+    "18": 78,
+    "19": 73,
+    "13": 1,
+    "3": 1,
+    "1": 77
+   },
+   "actions": {
+    "pure_prune": 154,
+    "exchange": 76,
+    "pure_grow": 166
+   }
+  },
+  "misalloc_released_s44_decisions.jsonl": {
+   "births_by_tap": {
+    "1": 245
+   },
+   "prunes_by_tap": {
+    "18": 84,
+    "19": 69,
+    "3": 1,
+    "1": 84,
+    "15": 1
+   },
+   "actions": {
+    "pure_prune": 156,
+    "exchange": 83,
+    "pure_grow": 162
+   }
+  }
+ }
+}
