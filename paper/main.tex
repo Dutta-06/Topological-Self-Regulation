@@ -80,7 +80,7 @@ Width allocation occupies a middle ground between post hoc pruning, which asks w
 \label{fig:method}
 \end{figure}
 
-\Cref{fig:method} summarizes one structural update. Channels whose indices must change together, because a residual addition, a normalization layer or a consumer's input ties them, form a \emph{coupling group}, and only whole groups are resized. A group is editable when four tests pass (\cref{app:admissibility}): it has both a producer and a consumer; every normalizer over it computes per-channel statistics (Condition (N) below); no hard-coded reshape depends on its width (Condition (R)); and it is not fixed by the task, as the input and class dimensions are. For each editable group the controller reads two signals from the ordinary backward pass, a growth signal at \emph{candidate} channels that are attached but silent and a removal signal at \emph{incumbent} channels that already exist, divides each by the group's per-channel parameter cost $\kappa_\ell$, and moves capacity between groups under a budget. The rest of this section and \cref{sec:theory} define these quantities in order; \cref{tab:notation} collects the notation.
+\Cref{fig:method} shows the loop these definitions serve: the coupling groups the calculus recovers, the tests that decide which of them may be edited, the two signals read at a dormant candidate and at an incumbent, and the budgeted exchange that spends one against the other. The rest of this section and \cref{sec:theory} define its quantities in order.
 
 Let $\Sset$ index the editable coupling groups and collect their widths in a vector $\bm n$. The admissible set $\mathcal N$ contains the width vectors the architecture accepts, each width at or above a floor and consistent with the conditions of \cref{app:admissibility}, and $\theta\in\Theta(\bm n)$ are the weights of the network at widths $\bm n$. We consider
 \begin{equation}
@@ -90,14 +90,14 @@ Let $\Sset$ index the editable coupling groups and collect their widths in a vec
 \end{equation}
 where $\Lcal=\E[\ell(f_{\theta,\bm n}(x),y)]$, $C$ counts deployed parameters, and $B$ is the budget, a prescribed parameter count (any additive cost can take its place, \cref{app:flops}). The architecture skeleton and task dimensions remain fixed.
 
-A coupling group $G$ carries an abstract index set $I_G$. Each occurrence $b$ of this index in a parameter or state tensor, such as a producer's output axis, a consumer's input axis, a normalization buffer or an optimizer moment, has a map $\rho_b:I_G\times\{1,\ldots,m_b\}\to\mathbb N$ to positions along that tensor's axis, where $m_b>1$ handles layouts in which one channel occupies several positions, such as a flattened spatial block. Residual addition identifies index sets, whereas concatenation preserves separate blocks and their offsets. An admissible edit changes $I_G$ through every represented map and respects divisibility, reshape, normalization, and task-interface constraints. Counting each shared parameter tensor once gives
+A coupling group $G$ carries an abstract index set $I_G$. Each occurrence of this index in a parameter or state tensor has a map $\rho_b:I_G\times\{1,\ldots,m_b\}\to\mathbb N$, where $m_b$ handles layouts such as a flattened spatial block. Residual addition identifies index sets, whereas concatenation preserves separate blocks and their offsets. An admissible edit changes $I_G$ through every represented map and respects divisibility, reshape, normalization, and task-interface constraints. Counting each shared parameter tensor once gives
 \begin{equation}
 C(\bm n)=\sum_T\prod_a d_{T,a}(\bm n),
 \label{eq:main-cost}
 \end{equation}
 so the exact resource change is a finite difference of $C$, not necessarily a sum of isolated marginal costs. Cross terms occur when two edited groups index different axes of one tensor. The complete index calculus and its operator-specific limitations are developed in \cref{app:coupling}.
 
-A candidate has incoming parameters $w_c$ and a \emph{port} $v_c$, its outgoing weights: every independent outgoing coordinate through which it can affect retained computation. An admissible silent embedding satisfies $f_{\theta,w_c,0}=f_\theta$. Consequently,
+A candidate has incoming parameters $w_c$ and a port $v_c$ containing every independent outgoing coordinate through which it can affect retained computation. An admissible silent embedding satisfies $f_{\theta,w_c,0}=f_\theta$. Consequently,
 \begin{equation}
 \nabla_\theta\Lcal(\theta,w_c,0)=\nabla_\theta\Lcal(\theta),
 \qquad \nabla_{w_c}\Lcal(\theta,w_c,0)=0,
@@ -107,12 +107,12 @@ while $\nabla_{v_c}\Lcal$ need not vanish. Silence requires all paths from the c
 
 \section{From Sensitivity to Reallocation}
 \label{sec:theory}
-Throughout, the \emph{sensitivity} of a channel is the gradient of the loss with respect to its port. At a silent candidate it is called the topological derivative,
+The topological derivative is
 \begin{equation}
 u_c=\left.\nabla_{v_c}\Lcal(\theta,w_c,v_c)\right|_{v_c=0}.
 \label{eq:derivative}
 \end{equation}
-A port coordinate $s$ can be used at several places in the computation; for a convolution, one weight is applied at every spatial position. Writing $\mathcal U_s$ for the set of those uses, and $a_{s,q}$ and $g_{s,q}$ for the activation entering use $q$ and the loss gradient leaving it, reverse-mode differentiation gives
+If an independent port coordinate $s$ is tied across uses $q\in\mathcal U_s$, reverse-mode differentiation gives
 \begin{equation}
 (u_c)_s=\E\!\left[\sum_{q\in\mathcal U_s}a_{s,q}g_{s,q}\right].
 \label{eq:main-port-uses}
@@ -135,29 +135,7 @@ Because dormant incoming weights receive no task gradient (\cref{eq:main-embeddi
 \qquad C(\bm n')\le B,
 \label{eq:exchange}
 \end{equation}
-where $\eta$ covers estimation error, model remainder, and interaction between edits, and the true decrease then exceeds $\delta$ (\cref{app:exchange}). The released controller does not evaluate this test. Under the same calibrated quantities, three further statements hold. A fractional relaxation is stable at a tight budget exactly when a single shadow price separates every growth density from every removal density, which does not characterize indivisible exchanges (\cref{app:allocation}). A gradient-directed birth has a $\Theta(\sqrt d)$ first-order advantage over a uniformly random port direction, and a random bank needs exponentially many directions in $d$ to recover a fixed fraction of it (\cref{app:random}). And the number of certified events is bounded by the initial loss and the positive variation of every other transition (\cref{app:events}). None of these three transfers to the released heuristic, whose forced feasibility removals and tolerance-based edits are not certified events. What it does inherit is everything above the certificate: the silent embedding, the port derivative and the consistency of a group edit hold for the released controller as they stand, and the calibrated results delimit what its surrogate scores can be expected to recover. \Cref{tab:theory-scope} lists each result against the two levels.
-
-\begin{table}[t]
-\centering
-\caption{Scope of the analysis. ``Proved'' results hold under the assumptions stated with them; the right column says what carries over to the released controller.}
-\label{tab:theory-scope}
-\footnotesize
-\setlength{\tabcolsep}{3.0pt}
-\begin{tabular}{@{}p{0.42\textwidth}p{0.13\textwidth}p{0.42\textwidth}@{}}
-\toprule
-Result & Calibrated & Released controller \\
-\midrule
-Silent embedding and gradient structure (\cref{lem:embed}) & proved & holds \\
-Port derivative at tied uses (\cref{prop:port}) & proved & holds \\
-Consistent group edit, exact deployed count (\cref{app:coupling}) & proved & holds \\
-Birth along the measured direction (\cref{prop:blockbirth}) & proved & holds for growth after the revision of \cref{app:materialization}; $60\%$ of archived births before it \\
-Loss-decrease certificate for an exchange (\cref{eq:exchange}) & proved & not evaluated; scores used as ranks \\
-Shadow-price stability at a tight budget (\cref{app:allocation}) & proved & no \\
-$\Theta(\sqrt d)$ advantage over a random port (\cref{app:random}) & proved & for births along the measured direction \\
-Bound on the number of certified events (\cref{app:events}) & proved & no; feasibility removals are forced \\
-\bottomrule
-\end{tabular}
-\end{table}
+where $\eta$ covers estimation error, model remainder, and interaction between edits, and the true decrease then exceeds $\delta$ (\cref{app:exchange}). The released controller does not evaluate this test. Under the same calibrated quantities, three further statements hold. A fractional relaxation is stable at a tight budget exactly when a single shadow price separates every growth density from every removal density, which does not characterize indivisible exchanges (\cref{app:allocation}). A gradient-directed birth has a $\Theta(\sqrt d)$ first-order advantage over a uniformly random port direction, and a random bank needs exponentially many directions in $d$ to recover a fixed fraction of it (\cref{app:random}). And the number of certified events is bounded by the initial loss and the positive variation of every other transition (\cref{app:events}). None of these three transfers to the released heuristic, whose forced feasibility removals and tolerance-based edits are not certified events. What it does inherit is everything above the certificate: the silent embedding, the port derivative and the consistency of a group edit hold for the released controller as they stand, and the calibrated results delimit what its surrogate scores can be expected to recover.
 
 \section{Methodology}
 \label{sec:method}
@@ -375,7 +353,6 @@ the evidence separates from run-to-run variation and which it does not. The cont
 \pdfbookmark[1]{Appendix contents}{appendix_contents}
 \small
 \setlength{\parskip}{2pt}
-\appendixcontentsentry{app:notation}
 \appendixcontentsentry{app:embedding}
 \appendixcontentsentry{app:candidates}
 \appendixcontentsentry{app:growth}
@@ -413,42 +390,6 @@ the evidence separates from run-to-run variation and which it does not. The cont
 \appendixcontentsentry{app:seeds}
 \appendixcontentsentry{app:case-studies}
 \normalsize
-\clearpage
-
-\section{Notation}
-\label{app:notation}
-\begin{table}[h]
-\centering
-\caption{Notation. Defaults are those of the released controller and the archived campaign.}
-\label{tab:notation}
-\footnotesize
-\setlength{\tabcolsep}{4.0pt}
-\begin{tabular}{@{}p{0.22\textwidth}p{0.72\textwidth}@{}}
-\toprule
-Symbol & Meaning \\
-\midrule
-$\Sset$, $\ell$ & the editable coupling groups; one group \\
-$\bm n$, $n_\ell$, $\mathcal N$ & width vector; width of group $\ell$; admissible width vectors (floor $8$) \\
-$\theta$, $\Theta(\bm n)$ & weights; weights of the network at widths $\bm n$ \\
-$C(\bm n)$ & deployed parameter count, shared tensors counted once (\cref{eq:main-cost}) \\
-$B$; $C_0$, $B^*$, $B(t)$ & budget; initial count, target ($0.85\,C_0$ in vision) and annealed ceiling at step $t$ \\
-$\alpha$ & fraction of training over which $B(t)$ anneals ($0.5$ vision, $0.3$ forecasting) \\
-$I_G$, $b$, $\rho_b$, $m_b$ & index set of group $G$; one occurrence of it in a tensor; its map to tensor positions; positions per channel \\
-$w_c$, $v_c$ & a candidate's incoming weights and its port (outgoing weights), held at $v_c=0$ while dormant \\
-$u_c$ & topological derivative: loss gradient at the candidate's port at $v_c=0$ (\cref{eq:derivative}) \\
-$v_j$, $u_j$ & an incumbent's port and the loss gradient there \\
-$\mathcal U_s$; $a_{s,q}$, $g_{s,q}$ & uses of port coordinate $s$; activation entering and gradient leaving use $q$ \\
-$k$ & dormant candidates per editable group ($4$) \\
-$K$ ($=T_{\mathrm{struct}}$) & optimizer steps between structural updates, and the sensing window ($100$) \\
-$\bar q_c$, $\bar s_j$ & windowed growth score of a candidate and removal score of an incumbent (\cref{eq:implemented-growth-score,eq:implemented-removal-score}) \\
-$\widetilde H$ & curvature coefficient in the removal score ($1.0$) \\
-$\kappa_\ell$, $\widetilde\kappa_\ell$ & per-channel parameter cost of group $\ell$; its bundle-based estimate used by the controller \\
-$\widetilde\gamma_\ell$, $\widetilde\rho_\ell$ & growth and removal densities, score per unit cost (\cref{eq:main-practical-densities}) \\
-$\delta$, $\varepsilon$ & exchange margin ($10^{-7}$); norm of a newborn port ($10^{-3}$) \\
-$G_c$, $R_j$, $\eta$ & calibrated variant only: lower bound on a birth's gain, upper bound on a deletion's damage, error allowance (\cref{eq:gainremoval,eq:exchange}) \\
-\bottomrule
-\end{tabular}
-\end{table}
 \clearpage
 
 \section{Silent Embeddings and the Port Derivative}
