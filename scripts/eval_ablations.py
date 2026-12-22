@@ -27,7 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ARM_ORDER = ["ref", "released", "fixed", "off", "random", "cost", "calibrated", "nobank", "oto",
-             "uniform", "randw",
+             "uniform", "randw", "free", "uniform_free", "randw_free", "misalloc_free",
              "misalloc_static", "misalloc_released", "misalloc_off", "misalloc_calibrated"]
 PAIRS = [  # (a, b, question answered by a - b)
     ("released", "off", "does growth help, as published?"),
@@ -40,6 +40,9 @@ PAIRS = [  # (a, b, question answered by a - b)
     ("nobank", "oto", "bank-free removal-only TSR vs OTOv2 (same count)"),
     ("nobank", "off", "does dropping the dormant bank change removal-only TSR?"),
     ("calibrated", "off", "does calibrated growth help?"),
+    ("free", "uniform_free", "budget-free TSR vs a uniform network of the size it chose (both retrained)"),
+    ("free", "randw_free", "... vs a random non-uniform one of that size"),
+    ("misalloc_free", "misalloc_static", "budget-free TSR from the mis-allocated start vs that start (both retrained)"),
     ("calibrated", "fixed", "calibrated growth vs the released rule with measured-direction births"),
     ("nobank", "uniform", "is the discovered allocation better than a uniform one at the same count?"),
     ("nobank", "randw", "... than a random non-uniform one?"),

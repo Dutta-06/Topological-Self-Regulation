@@ -49,7 +49,22 @@ for by several removals, one per group, cheapest density first -- without this
 a birth in an expensive group can never be funded and growth is confined to
 the cheapest group regardless of where it is worth most.
 
-Nothing here is used unless the harness asks for `--growth calibrated`.
+Budget-free mode (`evaluate_free_update`, `--growth free`) drops the parameter
+budget altogether. Every edit then has to justify itself on held-out data:
+
+  grow      if the confirmed gain of the birth exceeds   price * kappa + delta + eta
+  remove    if the confirmed harm of the removal is below price * kappa - delta
+
+with harm measured like gain (the unit's consumers read zero; per-sample loss
+change; upper confidence bound). `price` is an exchange rate in loss per
+parameter. At the default price = 0 the rule has no size knob at all: a unit is
+added when it confidently lowers held-out loss and removed when the network is
+confidently better without it, and the final size is whatever that leaves.
+These tests must read data the weights are not trained on (`--struct-holdout`):
+on training batches extra capacity nearly always lowers the loss.
+
+Nothing here is used unless the harness asks for `--growth calibrated` or
+`--growth free`.
 """
 
 from dataclasses import dataclass
@@ -78,6 +93,7 @@ class ProbeConfig:
     eta: float = 1e-4            # fixed floor of the certificate margin, in loss units
     z: float = 2.0               # confirmation: standard errors below the mean that must still clear it
     confirm_trials: int = 2      # proposals re-measured on the confirmation batch per update
+    removal_trials: int = 8      # budget-free mode: removals measured per update (one per group)
     exchange_trials: int = 3     # growth sites for which a paid exchange is measured
     max_payers: int = 4          # removals that may fund one birth (one per group)
 
@@ -291,6 +307,8 @@ def evaluate_calibrated_update(
     H_max: float = 1.0,
     max_prunes_per_update: int = 4,
     protected: Optional[Dict[int, Set[int]]] = None,
+    price: float = 0.0,
+    score_prune: bool = True,
 ) -> List[ExchangeDecision]:
     """Structural update with measured growth. Same contract as
     `exchange.evaluate_structural_update`: at least one decision, to be applied
@@ -303,7 +321,9 @@ def evaluate_calibrated_update(
     is optimistic (tests only).
 
     The feasibility regime (over budget) and the pure removal of a relatively
-    dead unit are the released rules, unchanged.
+    dead unit are the released rules, unchanged. `price` (loss per parameter)
+    raises each birth's threshold by price * kappa; `score_prune=False` turns
+    the score-based dead-unit removal off (budget-free mode measures removals).
     """
     cfg = cfg or ProbeConfig()
     if budget_at_t is not None and deployed_params > budget_at_t:
@@ -330,8 +350,9 @@ def evaluate_calibrated_update(
         chosen, rejected = None, []
         trials = 0
         for g in growth:
-            if g["gain"] <= margin:
-                break                                           # sorted: nothing further can pass
+            g["threshold"] = margin + price * g["kappa"]
+            if g["gain"] <= g["threshold"]:
+                continue
             need = 0.0 if budget_at_t is None else deployed_params + g["kappa"] - budget_at_t
             if need <= 0:
                 proposals.append((g["gain"], g, []))
@@ -351,11 +372,11 @@ def evaluate_calibrated_update(
             finally:
                 patch.undo()
             g["exchange_net"] = net
-            if net > margin:
+            if net > g["threshold"]:
                 proposals.append((net, g, payers))
 
         # Confirmation on a batch that took no part in choosing the edit.
-        proposals.sort(key=lambda p: -p[0])
+        proposals.sort(key=lambda p: -(p[0] - p[1]["threshold"]))
         for net, g, payers in proposals[:max(1, cfg.confirm_trials)]:
             confirm = {"held_out": confirm_batch is not None}
             if confirm_batch is not None:
@@ -372,7 +393,7 @@ def evaluate_calibrated_update(
                 mean = float(d.mean().item())
                 se = float(d.std(unbiased=True).item() / n ** 0.5) if n > 1 else 0.0
                 confirm.update({"net": mean, "se": se, "n": n, "lower": mean - cfg.z * se})
-                if not confirm["lower"] > margin:
+                if not confirm["lower"] > g["threshold"]:
                     rejected.append({"tap": g["tap"], "selection_net": net, **confirm})
                     continue
             chosen = (net, g, payers, confirm)
@@ -381,7 +402,7 @@ def evaluate_calibrated_update(
     if chosen is not None:
         net, g, payers, confirm = chosen
         site = {k: v for k, v in g.items()}
-        site.update({"L0": L0, "net": net, "margin": margin, "calibrated": True,
+        site.update({"L0": L0, "net": net, "margin": g["threshold"], "price": price, "calibrated": True,
                      "held_out": eval_batch is not None, "confirm": confirm, "rejected": rejected,
                      "n_payers": len(payers), "probes": probes})
         if not payers:
@@ -405,7 +426,7 @@ def evaluate_calibrated_update(
     # No certified birth. Released Case B: drop a unit that contributes ~nothing.
     reasons = (["no_growth_site"] if not growth else
                ["growth_not_confirmed"] if rejected else ["growth_below_margin"])
-    if removal_options:
+    if removal_options and score_prune:
         worst = removal_options[0]
         scale = worst.get("saliency_scale", 0.0)
         abs_cost = worst["kappa"] * worst["rho"]
@@ -417,3 +438,112 @@ def evaluate_calibrated_update(
         reasons.append("not_relatively_dead")
     return [ExchangeDecision(action="none", regime="optimality", reason=";".join(reasons),
                              details={"L0": L0, "margin": margin, "probes": probes, "rejected": rejected})]
+
+
+# --------------------------------------------------------------- budget-free
+
+def _harm(bank: CandidateBank, loss_fn: LossFn, batch, units: List[dict], modules, z: float,
+          before: Optional[torch.Tensor] = None) -> dict:
+    """Per-sample loss increase on `batch` when `units` are switched off."""
+    if before is None:
+        before = _per_sample(bank, loss_fn, batch)
+    patch = _Patch()
+    try:
+        for r in units:
+            _silence_unit(patch, bank, r["tap"], r["unit_idx"], modules)
+        d = _per_sample(bank, loss_fn, batch) - before
+    finally:
+        patch.undo()
+    n = d.numel()
+    mean = float(d.mean().item())
+    se = float(d.std(unbiased=True).item() / n ** 0.5) if n > 1 else 0.0
+    return {"harm": mean, "se": se, "n": n, "upper": mean + z * se}
+
+
+def evaluate_free_update(
+    bank: CandidateBank,
+    loss_fn: LossFn,
+    batch,
+    saliency_sum: Dict[int, torch.Tensor],
+    n_seen: int,
+    cfg: Optional[ProbeConfig] = None,
+    eval_batch=None,
+    confirm_batch=None,
+    price: float = 0.0,
+    delta: float = 1e-7,
+    min_size_per_group: int = 8,
+    max_size_per_group: int = 1024,
+    act_stats=None,
+    H_max: float = 1.0,
+    max_prunes_per_update: int = 4,
+    protected: Optional[Dict[int, Set[int]]] = None,
+) -> List[ExchangeDecision]:
+    """Structural update with no parameter budget (module docstring).
+
+    Removal: the released score only nominates (the cheapest-density unit of up
+    to `cfg.removal_trials` groups); each nominee's harm is measured on
+    `eval_batch`, those whose upper bound is under `price * kappa - delta` are
+    then switched off together on `confirm_batch`, and removed only if the joint
+    upper bound is under the summed threshold. If the set fails, its single
+    best member is tried alone.
+
+    Growth: `evaluate_calibrated_update` without a budget, each birth's
+    threshold raised by `price * kappa`.
+
+    Growth and removal are decided on the unedited network and may both be
+    applied in one update (growth first); their interaction is not measured.
+    """
+    cfg = cfg or ProbeConfig()
+    modules = dict(bank.model.named_modules())
+    nominees = _gather_removal_options(bank, saliency_sum, n_seen, min_size_per_group, act_stats, H_max,
+                                       protected=protected)
+    nominees.sort(key=lambda r: r["rho"])
+    nominees = nominees[:max(0, cfg.removal_trials)]
+    measure_on = batch if eval_batch is None else eval_batch
+    removals: List[dict] = []
+    removal_log: dict = {"held_out": eval_batch is not None, "confirmed_on_third_batch": confirm_batch is not None}
+
+    if nominees:
+        with probe_mode(bank.model):
+            before = _per_sample(bank, loss_fn, measure_on)
+            passed = []
+            for r in nominees:
+                m = _harm(bank, loss_fn, measure_on, [r], modules, cfg.z, before)
+                r = dict(r, **m, threshold=price * r["kappa"] - delta)
+                if r["upper"] < r["threshold"]:
+                    passed.append(r)
+            passed.sort(key=lambda r: r["upper"] - r["threshold"])
+            passed = passed[:max_prunes_per_update]
+            removal_log.update({"measured": len(nominees), "passed": len(passed)})
+            for group in ([passed] if len(passed) <= 1 else [passed, passed[:1]]):
+                if not group:
+                    break
+                if confirm_batch is None:
+                    removals = group
+                    break
+                joint = _harm(bank, loss_fn, confirm_batch, group, modules, cfg.z)
+                if joint["upper"] < sum(r["threshold"] for r in group):
+                    removals, removal_log["confirm"] = group, joint
+                    break
+                removal_log.setdefault("rejected", []).append(dict(joint, units=len(group)))
+
+    growth = evaluate_calibrated_update(
+        bank, loss_fn, batch, saliency_sum, n_seen, deployed_params=0, budget_at_t=None, cfg=cfg,
+        eval_batch=eval_batch, confirm_batch=confirm_batch, delta=delta,
+        min_size_per_group=min_size_per_group, max_size_per_group=max_size_per_group,
+        act_stats=act_stats, H_max=H_max, protected=protected, price=price, score_prune=False)
+    out = [d for d in growth if d.action != "none"]
+    for d in out:
+        d.regime = "free"
+    for r in removals:
+        out.append(ExchangeDecision(
+            action="pure_prune", regime="free", reason="free_removal",
+            prune_tap=r["tap"], prune_idx=r["unit_idx"], prune_rho=r["rho"],
+            delta_loss_bound=r["harm"], details=dict(r, price=price, removal=removal_log)))
+    if not out:
+        none = growth[0]
+        none.regime = "free"
+        none.reason = none.reason + (";removal_not_confirmed" if removal_log.get("rejected") else ";no_free_removal")
+        none.details["removal"] = removal_log
+        out = [none]
+    return out

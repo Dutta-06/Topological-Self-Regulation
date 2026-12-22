@@ -9,6 +9,7 @@ For each cell and seed this trains, under one shared recipe:
   random     growth group drawn at random, released cadence (grow_first)
   cost       growth group = cheapest feasible one (grow_first)
   calibrated growth certified by measured loss changes (tsrx/alloc/calibrated.py)
+  free       no parameter budget: edits decided on held-out data, size is an outcome
 
 and, for the arms in --c2-arms, the static-matched retrain (C2) of each
 discovered architecture from its converged widths (bench.train_static_matched).
@@ -62,10 +63,15 @@ ARMS = {  # name -> (--growth, --exchange-order)
     # (no parameters to shed, so every edit is an exchange).
     "calibrated": ("calibrated", "grow_first"),
     "misalloc_calibrated": ("calibrated", "grow_first"),
+    # Budget-free: no parameter target; edits decided on held-out data (--budget-ratio is ignored).
+    # Its final size is an outcome, so match controls to it afterwards:
+    #   python scripts/make_width_controls.py --match results/ablations/<cell>/free_s*.json
+    "free": ("free", "grow_first"),
+    "misalloc_free": ("free", "grow_first"),
 }
 _MISALLOC = ["--init-widths", "results/misalloc/resnet18_cifar100.json", "--budget-ratio", "0.8482104"]
 ARM_EXTRA = {"nobank": ["--k", "0"], "misalloc_released": _MISALLOC, "misalloc_off": _MISALLOC,
-             "misalloc_calibrated": _MISALLOC}
+             "misalloc_calibrated": _MISALLOC, "misalloc_free": _MISALLOC}
 _print_lock = threading.Lock()
 
 
@@ -179,7 +185,7 @@ def build_chains(args) -> list:
                           [py, "-m", "bench.train_tsrx", "--arch", arch, "--dataset", ds,
                            "--seed", str(seed), "--budget-ratio", str(args.budget_ratio),
                            "--growth", growth, "--exchange-order", order, "--out", str(disc)]
-                          + ARM_EXTRA.get(arm, []) + common,
+                          + ARM_EXTRA.get(arm, []) + list(args.tsrx_extra or []) + common,
                           {"arm": arm, "arch": arch, "dataset": ds, "seed": seed, "kind": "online",
                            "growth": growth, "exchange_order": order})]
                 if arm in args.c2_arms:
@@ -229,6 +235,9 @@ def main() -> None:
     ap.add_argument("--stop-starting-after", type=float, default=None, metavar="HOURS",
                     help="start no new job after this many hours (running jobs finish); for capped "
                          "sessions such as Kaggle's 12 h")
+    ap.add_argument("--tsrx-extra", nargs=argparse.REMAINDER, default=None,
+                    help="everything after this flag is appended to every discovery command, e.g. "
+                         "--arms free --out-root results/free_p1e-7 --tsrx-extra --price 1e-7. Must come last")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 

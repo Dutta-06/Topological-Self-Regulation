@@ -315,3 +315,97 @@ def test_candidate_training_raises_the_signal_and_keeps_candidates_dormant():
 def test_candidate_training_is_a_no_op_without_a_bank():
     m, bank, win, sal, n, act, opt = _attach_and_train(k=0)
     assert train_candidates(bank, _loss_fn, _batch(10), steps=2)["steps"] == 0
+
+
+# ------------------------------------------------------------ budget-free
+
+def test_free_update_removes_only_what_it_measured_as_harmless():
+    from tsrx.alloc.calibrated import evaluate_free_update
+    m, bank, win, sal, n, act, opt = _attach_and_train()
+    m.train()
+    before = _state(m)
+    # a price so high that every removal is "worth it" and no birth is
+    out = evaluate_free_update(bank, _loss_fn, _batch(11), sal, n, ProbeConfig(removal_trials=5),
+                               eval_batch=_batch(12), confirm_batch=_batch(13), price=1.0,
+                               act_stats=act, max_prunes_per_update=3)
+    after = _state(m)
+    assert all(torch.equal(before[k], after[k]) for k in before)          # deciding changes nothing
+    assert [d.action for d in out] == ["pure_prune"] * 3
+    assert all(d.regime == "free" and d.reason == "free_removal" for d in out)
+    assert len({d.prune_tap for d in out}) == 3                           # one per group
+    for d in out:
+        r = d.details
+        assert r["upper"] < r["threshold"] == pytest.approx(1.0 * r["kappa"] - 1e-7)
+        assert r["removal"]["confirm"]["upper"] < sum(x.details["threshold"] for x in out)
+        assert r["removal"]["measured"] == 5 and r["removal"]["held_out"]
+    # the joint measurement is the loss change of the applied removals
+    joint = out[0].details["removal"]["confirm"]["harm"]
+    base = _probe_loss(m, _batch(13))
+    tracker = NewbornTracker(bank, protect_steps=0)
+    for d in out:
+        apply_exchange(d, bank, optimizer=opt, tracker=tracker, step=5)
+    tracker.check(bank)
+    assert abs(_probe_loss(m, _batch(13)) - (base + joint)) < 1e-5 * max(1.0, abs(base))
+
+
+def test_free_update_at_zero_price_refuses_removals_that_do_not_help():
+    from tsrx.alloc.calibrated import evaluate_free_update
+    m, bank, win, sal, n, act, opt = _attach_and_train()
+    m.train()
+    # z so large that no upper bound can be negative and no lower bound positive
+    out = evaluate_free_update(bank, _loss_fn, _batch(11), sal, n, ProbeConfig(z=1e9),
+                               eval_batch=_batch(12), confirm_batch=_batch(13), price=0.0, act_stats=act)
+    assert [d.action for d in out] == ["none"] and out[0].regime == "free"
+    assert "no_free_removal" in out[0].reason and out[0].details["removal"]["passed"] == 0
+
+
+def test_free_update_can_grow_and_remove_in_one_update():
+    from tsrx.alloc.calibrated import evaluate_free_update
+    m, bank, win, sal, n, act, opt = _attach_and_train()
+    m.train()
+    # z very negative: every test passes, so both halves fire
+    out = evaluate_free_update(bank, _loss_fn, _batch(11), sal, n, ProbeConfig(probe_taps=0, z=-1e9, eta=-1e9),
+                               eval_batch=_batch(12), confirm_batch=_batch(13), act_stats=act,
+                               max_prunes_per_update=2)
+    assert [d.action for d in out] == ["pure_grow", "pure_prune", "pure_prune"]
+    assert out[0].grow_step is not None and out[0].details["price"] == 0.0
+    tracker = NewbornTracker(bank, protect_steps=50)
+    width = {t: h.base_size for t, h in bank.handles.items()}
+    for d in out:
+        apply_exchange(d, bank, optimizer=opt, tracker=tracker, step=3)
+    bank.zero_ports()
+    tracker.check(bank)
+    delta = {t: bank.handles[t].base_size - w for t, w in width.items() if bank.handles[t].base_size != w}
+    assert sum(delta.values()) == -1 and sorted(delta.values())[-1] <= 1
+    opt.zero_grad()
+    _loss_fn(m, _batch(11)).mean().backward()
+    opt.step()
+    assert torch.isfinite(m(_batch(11)[0])).all()
+
+
+def test_price_raises_the_bar_for_a_birth():
+    m, bank, win, sal, n, act, opt = _attach_and_train()
+    m.train()
+    args = (bank, _loss_fn, _batch(3), sal, n, bank.deployed_params(), None, ProbeConfig(probe_taps=0))
+    free = evaluate_calibrated_update(*args, act_stats=act, score_prune=False)
+    assert free[0].action == "pure_grow" and free[0].details["price"] == 0.0
+    priced = evaluate_calibrated_update(*args, act_stats=act, score_prune=False, price=1e6)
+    assert [d.action for d in priced] == ["none"]
+
+
+def test_holdout_split_is_disjoint_and_reproducible():
+    from torch.utils.data import DataLoader, TensorDataset
+    from bench.holdout import endless, split_holdout
+    ds = TensorDataset(torch.arange(100).float().unsqueeze(1), torch.arange(100))
+    loader = DataLoader(ds, batch_size=10, shuffle=True, drop_last=True)
+    train, held = split_holdout(loader, 30, seed=7, batch_size=15)
+    train2, held2 = split_holdout(loader, 30, seed=7)
+    ids = lambda l: sorted(int(y) for _, yb in l for y in yb)
+    assert len(train.dataset) == 70 and len(held.dataset) == 30
+    assert set(ids(train)).isdisjoint(ids(held)) and len(set(ids(train)) | set(ids(held))) == 100
+    assert ids(held) == ids(held2) and ids(train) == ids(train2)
+    assert train.batch_size == 10 and train.drop_last and held.batch_size == 15 and held2.batch_size == 10
+    stream = endless(held)
+    assert sum(next(stream)[0].shape[0] for _ in range(5)) == 75          # wraps around past one pass
+    with pytest.raises(ValueError):
+        split_holdout(loader, 100, seed=0)

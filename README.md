@@ -107,6 +107,16 @@ python -m bench.train_tsrx --arch resnet18 --dataset cifar100 --growth calibrate
     --budget-ratio 0.85 --epochs 100 --out results/tsrx/resnet18_cifar100_calibrated.pt
 python scripts/run_ablations.py --arms calibrated misalloc_calibrated --c2-arms calibrated misalloc_calibrated
 
+# Budget-free: no parameter target. A unit is added when it confidently lowers loss on
+# held-out training data and removed when the network is confidently no worse without it;
+# the final size is an outcome. --price (loss per parameter) is optional and 0 by default.
+python -m bench.train_tsrx --arch resnet18 --dataset cifar100 --growth free \
+    --epochs 100 --out results/tsrx/resnet18_cifar100_free.pt
+python scripts/make_width_controls.py --match results/ablations/*/free_s*.json   # controls at that size
+
+# Everything above, in order, on one GPU (resumable)
+CONC=4 bash scripts/run_resubmission.sh
+
 # Forecasting: knees chosen on validation instead of test MSE
 python -m analysis.paper_tables --knee-report
 python -m analysis.paper_tables --knee-on val

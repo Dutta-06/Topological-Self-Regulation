@@ -35,7 +35,8 @@ from data.cifar import get_cifar10_loaders, get_cifar100_loaders
 from data.tiny_imagenet import get_tiny_imagenet_loaders, GPUBatchTransform
 from data.imagenet100 import get_imagenet100_loaders
 from tsrx.alloc.cost import kappa_params
-from tsrx.alloc.calibrated import ProbeConfig, evaluate_calibrated_update
+from bench.holdout import endless, split_holdout
+from tsrx.alloc.calibrated import ProbeConfig, evaluate_calibrated_update, evaluate_free_update
 from tsrx.alloc.exchange import evaluate_structural_update, apply_exchange, GROWTH_MODES
 from tsrx.alloc.newborn import NewbornTracker
 from tsrx.alloc.schedule import budget_at
@@ -104,11 +105,25 @@ def main():
                          "held at target after. Stretch toward 0.7 for aggressive (tight) budgets.")
     ap.add_argument("--max-prunes-per-update", type=int, default=4,
                     help="Feasibility-regime cap: at most this many groups pruned (one index each) per update")
-    ap.add_argument("--growth", choices=list(GROWTH_MODES) + ["calibrated"], default="grad",
+    ap.add_argument("--growth", choices=list(GROWTH_MODES) + ["calibrated", "free"], default="grad",
                     help="Growth ablation: grad = released controller; off = removal-only; "
                          "random / cost = released cadence, growth group drawn at random / cheapest "
                          "(see tsrx/alloc/exchange.py). calibrated = gain and net change of every "
-                         "birth measured in loss units on a probe batch (tsrx/alloc/calibrated.py)")
+                         "birth measured in loss units on a probe batch (tsrx/alloc/calibrated.py). "
+                         "free = no parameter budget at all: a unit is added when it confidently lowers "
+                         "held-out loss and removed when the network is confidently no worse without it")
+    ap.add_argument("--struct-holdout", type=int, default=None,
+                    help="Training examples kept away from the weights and used only to measure edits "
+                         "(bench/holdout.py). Default 0, or 5000 with --growth free. With 0 the calibrated "
+                         "probe measures on the two previous training batches")
+    ap.add_argument("--struct-batch", type=int, default=None,
+                    help="Batch size of the hold-out measurements (default: twice --batch-size). Larger = "
+                         "narrower confidence intervals on each edit, more forward-pass cost per update")
+    ap.add_argument("--price", type=float, default=0.0,
+                    help="free: exchange rate in loss per parameter. A birth must gain more than price*kappa, "
+                         "a removal must cost less. 0 = no size preference at all")
+    ap.add_argument("--removal-trials", type=int, default=8,
+                    help="free: removals measured per update (one per group)")
     ap.add_argument("--protect-steps", type=int, default=None,
                     help="A grown unit cannot be removed for this many steps after birth. Default 0 "
                          "(released behaviour), or 10 update intervals with --growth calibrated")
@@ -157,7 +172,13 @@ def main():
 
     if args.cifar_stem is None:
         args.cifar_stem = False if args.dataset in ("imagenet100", "imagenet-100") else True
-    calibrated = args.growth == "calibrated"
+    free = args.growth == "free"
+    calibrated = args.growth in ("calibrated", "free")     # both measure their edits
+    if args.struct_holdout is None:
+        args.struct_holdout = 5000 if free else 0
+    if free and args.budget_ratio:
+        print(f"  --growth free has no parameter budget: ignoring --budget-ratio {args.budget_ratio}")
+        args.budget_ratio = None
     if args.protect_steps is None:
         args.protect_steps = 10 * args.update_interval if calibrated else 0
     if args.cand_train_steps is None:
@@ -183,6 +204,14 @@ def main():
     train_loader, val_loader = loader_fn(
         root=args.data_root, batch_size=args.batch_size, num_workers=args.num_workers
     )
+
+    held_batches = None
+    if args.struct_holdout:
+        train_loader, held_loader = split_holdout(train_loader, args.struct_holdout, args.seed,
+                                                  batch_size=args.struct_batch or 2 * args.batch_size)
+        held_batches = endless(held_loader)
+        print(f"  Held out {args.struct_holdout} training examples for edit tests; "
+              f"{len(train_loader.dataset)} remain for the weights")
 
     if args.dataset in ("tiny_imagenet", "tiny-imagenet"):
         train_batch_tf = GPUBatchTransform(is_train=True).to(args.device)
@@ -250,7 +279,18 @@ def main():
     tracker = NewbornTracker(bank, protect_steps=args.protect_steps)
     probe_cfg = ProbeConfig(probe_taps=args.probe_taps, alpha=args.probe_alpha, step_cap=args.probe_step_cap,
                             eta=args.eta, z=args.confirm_z, exchange_trials=args.exchange_trials,
-                            max_payers=args.max_payers)
+                            max_payers=args.max_payers, removal_trials=args.removal_trials)
+
+    def held_out_pair():
+        """(measurement batch, confirmation batch) for the calibrated probe."""
+        if held_batches is None:      # no hold-out: the two training batches before the update's own
+            return (recent[-1] if recent else None), (recent[-2] if len(recent) > 1 else None)
+        pair = []
+        for _ in range(2):
+            hx, hy = next(held_batches)
+            hx, hy = hx.to(args.device, non_blocking=True), hy.to(args.device, non_blocking=True)
+            pair.append((train_batch_tf(hx) if train_batch_tf is not None else hx, hy))
+        return pair[0], pair[1]
 
     def probe_loss(m, b):
         # per-sample, full precision (the probe averages in float64)
@@ -378,11 +418,19 @@ def main():
                 if args.cand_train_steps and args.growth != "off" and (B_t is None or deployed_before <= B_t):
                     cand_train = train_candidates(bank, probe_loss, (xb, yb),
                                                   steps=args.cand_train_steps, lr=args.cand_train_lr)
-                if calibrated:
+                if free:
+                    eval_b, confirm_b = held_out_pair()
+                    decisions = evaluate_free_update(
+                        bank=bank, loss_fn=probe_loss, batch=(xb, yb), eval_batch=eval_b, confirm_batch=confirm_b,
+                        saliency_sum=saliency_sum, n_seen=n_saliency_seen, cfg=probe_cfg, price=args.price,
+                        delta=args.delta, min_size_per_group=args.min_size, act_stats=act_stats,
+                        H_max=h_max_value, max_prunes_per_update=args.max_prunes_per_update, protected=protected,
+                    )
+                elif calibrated:
+                    eval_b, confirm_b = held_out_pair()
                     decisions = evaluate_calibrated_update(
                         bank=bank, loss_fn=probe_loss, batch=(xb, yb),
-                        eval_batch=recent[-1] if recent else None,
-                        confirm_batch=recent[-2] if len(recent) > 1 else None,
+                        eval_batch=eval_b, confirm_batch=confirm_b,
                         saliency_sum=saliency_sum, n_seen=n_saliency_seen,
                         deployed_params=deployed_before, budget_at_t=B_t, cfg=probe_cfg,
                         delta=args.delta, prune_tolerance=args.prune_tol,
@@ -470,7 +518,8 @@ def main():
                         "cand_train": cand_train,
                         "applied": dec.applied_info,
                         "details": {k: v for k, v in dec.details.items()
-                                    if not isinstance(v, (dict, list)) or k in ("grow", "prune", "probes")},
+                                    if not isinstance(v, (dict, list))
+                                    or k in ("grow", "prune", "probes", "confirm", "rejected", "removal")},
                     }, default=str) + "\n")
                 decisions_file.flush()
 
@@ -549,6 +598,7 @@ def main():
         ck["target_params"] = budget_params
         ck["budget_met"] = (budget_params is None) or (final_p <= budget_params)
         ck["newborn_stats"] = tracker.stats(global_step)
+        ck["struct_holdout"] = args.struct_holdout
         ck["complete"] = True  # absent while training: an interrupted run is never read as final
         torch.save(ck, out_path)
     if args.save_final:

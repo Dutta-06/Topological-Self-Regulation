@@ -11,6 +11,7 @@ Both sit at or just below int(dense * budget), the count the controller and
 OTOv2 are given. Building the specs needs no data and no GPU.
 
     python scripts/make_width_controls.py --budgets 0.85 0.7 0.5 0.3
+    python scripts/make_width_controls.py --match results/ablations/*/free_s*.json   # at a run's own size
     python scripts/run_c2_from.py --specs results/sweep/specs/b70/*/*.json --out-root results/sweep/b70
 """
 
@@ -35,8 +36,10 @@ def budget_tag(ratio: float) -> str:
     return f"b{int(round(ratio * 100)):02d}"
 
 
-def control_specs(arch: str, dataset: str, ratio: float, seeds, min_size: int = 8, spread: float = 0.5):
-    """Yield one spec dict per (control, seed)."""
+def control_specs(arch: str, dataset: str, ratio: float, seeds, min_size: int = 8, spread: float = 0.5,
+                  target_params: int = None, suffix: str = ""):
+    """Yield one spec dict per (control, seed). `target_params` overrides the
+    count implied by `ratio`; `suffix` is appended to the arm names."""
     num_classes, hw, cifar_stem = DATASETS[dataset]
     example = torch.zeros(2, 3, hw, hw)
 
@@ -44,17 +47,18 @@ def control_specs(arch: str, dataset: str, ratio: float, seeds, min_size: int = 
         return build_model(arch, num_classes, cifar_stem=cifar_stem)
 
     dense = count_params(build())
-    target = int(dense * ratio)
+    target = int(dense * ratio) if target_params is None else int(target_params)
+    ratio = target / dense
     base = editable_widths(build, example)
     common = {"arch": arch, "dataset": dataset, "cifar_stem": cifar_stem, "budget_ratio": ratio,
               "dense_params": dense, "target_params": target, "min_size": min_size,
               "dense_widths": {str(t): w for t, w in sorted(base.items())}}
     uw, up = uniform_widths(build, example, target, min_size)
     for seed in seeds:
-        yield dict(common, arm="uniform", seed=seed, params=up, widths_from="uniform scale",
+        yield dict(common, arm="uniform" + suffix, seed=seed, params=up, widths_from="uniform scale",
                    final_widths={str(t): w for t, w in sorted(uw.items())})
         rw, rp = random_widths(build, example, target, seed=seed, min_size=min_size, spread=spread)
-        yield dict(common, arm="randw", seed=seed, params=rp, spread=spread,
+        yield dict(common, arm="randw" + suffix, seed=seed, params=rp, spread=spread,
                    widths_from=f"random factors U({1 - spread:g}, {1 + spread:g}), draw seed {seed}",
                    final_widths={str(t): w for t, w in sorted(rw.items())})
 
@@ -67,7 +71,24 @@ def main():
     ap.add_argument("--min-size", type=int, default=8, help="width floor, as in the controller")
     ap.add_argument("--spread", type=float, default=0.5)
     ap.add_argument("--out", default=str(ROOT / "results" / "sweep"))
+    ap.add_argument("--match", nargs="*", default=None, metavar="RUN.json",
+                    help="instead of --cells/--budgets: summaries of finished runs (e.g. budget-free ones). "
+                         "Writes controls at each run's own final count and seed, as arms uniform_<arm> / "
+                         "randw_<arm>, under <out>/specs/match/<cell>/")
     args = ap.parse_args()
+    if args.match:
+        for path in args.match:
+            rec = json.loads(Path(path).read_text(encoding="utf-8"))
+            arch, ds, seed, arm = rec["arch"], rec["dataset"], int(rec["seed"]), rec["arm"]
+            d = Path(args.out) / "specs" / "match" / f"{ARCH_KEY[arch]}_{ds}"
+            d.mkdir(parents=True, exist_ok=True)
+            for spec in control_specs(arch, ds, 1.0, [seed], args.min_size, args.spread,
+                                      target_params=int(rec["params"]), suffix=f"_{arm}"):
+                spec["matched_to"] = str(path)
+                (d / f"{spec['arm']}_s{seed}.json").write_text(json.dumps(spec, indent=1), encoding="utf-8")
+                print(f"{arch}/{ds} {spec['arm']} s{seed}: {spec['params']:,} params "
+                      f"(run: {rec['params']:,}, {100 * spec['budget_ratio']:.1f}% of dense)")
+        return
     for cell in args.cells:
         arch, ds = cell.split("/")
         for ratio in args.budgets:

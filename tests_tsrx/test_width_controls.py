@@ -191,3 +191,32 @@ def test_knee_can_be_chosen_on_validation_instead_of_test(tmp_path):
     report = pt.knee_report(str(sweep), str(ref), 96, 0.03)
     assert "| PatchTST | Weather | 0.3 | 0.5 | +2.00% | +7.50% |" in report
     assert "1 of 1 cells change" in report
+
+
+def test_controls_can_be_matched_to_a_run_that_chose_its_own_size(tmp_path, monkeypatch):
+    import scripts.make_width_controls as mk
+    seen = {}
+
+    def fake_specs(arch, ds, ratio, seeds, min_size=8, spread=0.5, target_params=None, suffix=""):
+        seen.update(arch=arch, ds=ds, seeds=list(seeds), target=target_params, suffix=suffix)
+        for arm in ("uniform", "randw"):
+            yield {"arm": arm + suffix, "seed": seeds[0], "params": target_params - 3,
+                   "budget_ratio": 1.02, "final_widths": {"1": 70}}
+    monkeypatch.setattr(mk, "control_specs", fake_specs)
+    run = tmp_path / "free_s43.json"
+    run.write_text(json.dumps({"arm": "free", "kind": "online", "arch": "resnet18", "dataset": "cifar100",
+                               "seed": 43, "params": 11_500_000}))
+    monkeypatch.setattr(sys, "argv", ["x", "--match", str(run), "--out", str(tmp_path / "o")])
+    mk.main()
+    assert seen == {"arch": "resnet18", "ds": "cifar100", "seeds": [43], "target": 11_500_000, "suffix": "_free"}
+    d = tmp_path / "o" / "specs" / "match" / "resnet18_cifar100"
+    spec = json.loads((d / "uniform_free_s43.json").read_text())
+    assert spec["arm"] == "uniform_free" and spec["matched_to"] == str(run)
+    assert (d / "randw_free_s43.json").exists()
+
+
+def test_control_target_may_exceed_the_dense_count():
+    dense = count_params(_small())
+    widths, params = uniform_widths(_small, X, int(dense * 1.2))
+    base = editable_widths(_small, X)
+    assert dense < params <= int(dense * 1.2) and all(widths[t] >= base[t] for t in base)
