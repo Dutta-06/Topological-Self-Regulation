@@ -94,7 +94,8 @@ def summarize(path: Path, meta: dict, seconds: float) -> dict:
     out = dict(meta)
     widths = ck.get("final_widths") or ck.get("discovered_widths")
     for key, val in (("final_widths", widths), ("target_params", ck.get("target_params")),
-                     ("budget_met", ck.get("budget_met")), ("newborn_stats", ck.get("newborn_stats"))):
+                     ("budget_met", ck.get("budget_met")), ("newborn_stats", ck.get("newborn_stats")),
+                     ("struct_holdout", ck.get("struct_holdout"))):
         if val is not None:
             out[key] = val
     js = path.with_suffix(".json")

@@ -114,8 +114,9 @@ def main():
                          "held-out loss and removed when the network is confidently no worse without it")
     ap.add_argument("--struct-holdout", type=int, default=None,
                     help="Training examples kept away from the weights and used only to measure edits "
-                         "(bench/holdout.py). Default 0, or 5000 with --growth free. With 0 the calibrated "
-                         "probe measures on the two previous training batches")
+                         "(bench/holdout.py). Default 0 for the released rules, 5000 with --growth calibrated "
+                         "or free. With 0 a measured rule falls back to the two training batches before the "
+                         "update, on which extra capacity nearly always looks useful")
     ap.add_argument("--struct-batch", type=int, default=None,
                     help="Batch size of the hold-out measurements (default: twice --batch-size). Larger = "
                          "narrower confidence intervals on each edit, more forward-pass cost per update")
@@ -175,7 +176,7 @@ def main():
     free = args.growth == "free"
     calibrated = args.growth in ("calibrated", "free")     # both measure their edits
     if args.struct_holdout is None:
-        args.struct_holdout = 5000 if free else 0
+        args.struct_holdout = 5000 if calibrated else 0
     if free and args.budget_ratio:
         print(f"  --growth free has no parameter budget: ignoring --budget-ratio {args.budget_ratio}")
         args.budget_ratio = None

@@ -77,7 +77,7 @@
 \fi
 
 \begin{abstract}
-Methods that change layer widths during training are usually judged at one mild parameter budget against the dense network. There, a method that places channels well cannot be told apart from a network that simply tolerates being thinned. We ask the question directly: under a cap on total parameters, does choosing where the channels go beat not choosing? We study \method{}, a controller that edits the channel count of every layer of a fixed architecture while it trains. A coupling engine makes each edit exact across residual connections, depthwise convolutions, normalisation state and optimizer moments, in both directions: units can be removed, and silent candidate units can be opened without changing the function the network computes. Edits are decided by measurement, not by comparing gradient norms: the loss change of a proposed edit is read on a batch other than the one that proposed it, and the edit is accepted only if a confidence bound on a third batch, which played no part in choosing it, clears a threshold, which gives every accepted edit a stated false-acceptance rate. We compare against uniform and random widths at parameter counts matched to within 0.03\%, and against five pruning methods, from 85\% down to 30\% of the dense count.
+Methods that change layer widths during training are usually judged at one mild parameter budget against the dense network. There, a method that places channels well cannot be told apart from a network that simply tolerates being thinned. We ask the question directly: under a cap on total parameters, does choosing where the channels go beat not choosing? We study \method{}, a controller that edits the channel count of every layer of a fixed architecture while it trains. A coupling engine makes each edit exact across residual connections, depthwise convolutions, normalisation state and optimizer moments, in both directions: units can be removed, and silent candidate units can be opened without changing the function the network computes. Edits are decided by measurement, not by comparing gradient norms: the loss change of a proposed edit is read on data withheld from the weights, and the edit is accepted only if a confidence bound on a further held-out batch, which played no part in choosing it, clears a threshold, which gives every accepted edit a stated false-acceptance rate. We compare against uniform and random widths at parameter counts matched to within 0.03\%, and against five pruning methods, from 85\% down to 30\% of the dense count.
 \ifgrowthhelps
 \pending{headline if growth helps: where and by how much measured growth improves on removal alone; where the allocation beats uniform.}
 \else
@@ -99,12 +99,12 @@ We therefore organise the paper around three questions.
 \textbf{(Q2)} Does the answer depend on the budget?
 \textbf{(Q3)} Does growth add anything to removal?
 
-Answering Q3 fairly depends on how growth is decided. The natural first rule, which we call the \emph{gradient-norm rule}, grows where a silent candidate's gradient is largest and exchanges a birth for a removal when that gradient norm exceeds the removal's score. It compares a loss change per unit of new weight with a loss change: two quantities in different units. It also opens every new unit at a fixed tiny step and lets a unit be removed at the update after its birth. Under that rule growth changes nothing (\cref{sec:growth}), but that says little about growth. The rule studied here measures instead: it opens a candidate on a batch that did not propose it, reads the loss, includes in the same measurement the removals that pay for it, and confirms the chosen edit on a further batch before applying it.
+Answering Q3 fairly depends on how growth is decided. The natural first rule, which we call the \emph{gradient-norm rule}, grows where a silent candidate's gradient is largest and exchanges a birth for a removal when that gradient norm exceeds the removal's score. It compares a loss change per unit of new weight with a loss change: two quantities in different units. It also opens every new unit at a fixed tiny step and lets a unit be removed at the update after its birth. Under that rule growth changes nothing (\cref{sec:growth}), but that says little about growth. The rule studied here measures instead: it opens a candidate on held-out data, reads the loss, includes in the same measurement the removals that pay for it, and confirms the chosen edit on a further batch before applying it.
 
 \paragraph{Contributions.}
 \begin{itemize}\setlength{\itemsep}{1pt}
 \item \textbf{Exact two-way edits} (\cref{sec:edits}). A coupling engine finds every tensor axis that must change together and applies growth or removal by index across weights, normalisation state and optimizer moments. Growth is function-preserving. The reported parameter count is read from the edited tensors.
-\item \textbf{Measured edits with a certificate} (\cref{sec:measured,sec:theory}). Each growth or exchange is proposed on one batch, selected on a second and accepted on a third, by a one-sided test on per-sample loss changes. An accepted edit whose expected loss decrease is below the threshold has probability at most $1-\Phi(z)$ asymptotically, and at most $\alpha$ at any batch size with an empirical-Bernstein margin.
+\item \textbf{Measured edits with a certificate} (\cref{sec:measured,sec:theory}). Each growth or exchange is proposed on a training batch, selected on a held-out batch and accepted on another, by a one-sided test on per-sample loss changes. An accepted edit whose expected loss decrease is below the threshold has probability at most $1-\Phi(z)$ asymptotically, and at most $\alpha$ at any batch size with an empirical-Bernstein margin.
 \item \textbf{A controlled protocol} (\cref{sec:experiments}). Every method is compared at the same deployed count with a uniform-width and a random-width network; one-run accuracy is reported separately from the accuracy of the same widths retrained from scratch; budgets run from 85\% to 30\%; every configuration has three seeds.
 \item \textbf{Findings.} \ifgrowthhelps\pending{growth helps: state regime and size}\else\pending{Q1/Q2: at which budgets chosen widths beat uniform and random; Q3: measured growth against removal alone in three regimes}\fi{} At 85\% no method, ours included, separates from any other or from the dense network (\cref{sec:b85}).
 \end{itemize}
@@ -120,7 +120,7 @@ Answering Q3 fairly depends on how growth is decided. The natural first rule, wh
 
 \textbf{Width search.} MorphNet and AutoSlim redistribute channels within an architecture family through a resource regulariser or a slimmable supernetwork \citep{gordon2018morphnet,yu2020autoslim}. They spend a search budget separate from training; we hold the training budget fixed and ask what one run can decide.
 
-\textbf{What is different here.} Mechanically, edits go both ways under one parameter count and one acceptance rule, with optimizer state carried across. Methodologically, growth is accepted by a measurement on separate batches with an error rate, where prior growth rules rank by gradient statistics, and every result is paired with size-matched networks whose widths were not chosen.
+\textbf{What is different here.} Mechanically, edits go both ways under one parameter count and one acceptance rule, with optimizer state carried across. Methodologically, growth is accepted by a held-out measurement with an error rate, where prior growth rules rank by gradient statistics, and every result is paired with size-matched networks whose widths were not chosen.
 
 \section{Method}
 \label{sec:method}
@@ -184,7 +184,7 @@ When the network is within budget, growth is considered. \Cref{alg:update} gives
 
 \textbf{Candidate features.} A dormant candidate receives no task gradient through its zero port, so its incoming weights would stay random. Before each update they are trained for a few normalised ascent steps on $\sum_c\norm{u_c}^2$, the GradMax objective \citep{evci2022gradmax}, keeping each row's norm.
 
-\textbf{Three batches.} The \emph{direction batch} $A$ supplies each candidate's port gradient $u_c$. Every loss is read on a different \emph{measurement batch} $M$, and the chosen edit is re-read on a third \emph{confirmation batch} $S$. The separation matters. Along $-u_c$ the loss on $A$ itself decreases for any candidate, so a gain measured on $A$ certifies nothing; and the best of several noisy measurements on $M$ overstates itself, so it is not trusted without $S$.
+\textbf{Three batches.} The \emph{direction batch} $A$ supplies each candidate's port gradient $u_c$. Every loss is read on a different \emph{measurement batch} $M$, and the chosen edit is re-read on a third \emph{confirmation batch} $S$. $A$ is the current training batch; $M$ and $S$ are drawn from 5{,}000 training examples withheld from the weights for the whole run. Each separation matters. Along $-u_c$ the loss on $A$ itself decreases for any candidate, so a gain measured on $A$ certifies nothing. On any data the weights are trained on, extra capacity nearly always lowers the loss, so a gain measured there would favour growth as such. And the best of several noisy measurements on $M$ overstates itself, so it is not trusted without $S$.
 
 \textbf{Gain of a birth.} For the best candidate of a group, with $u=\norm{u_c}$, the port is set to $-t\,u_c/u$ and the loss on $M$ is read at two trial steps $t_1$ and $2t_1$. With the unperturbed loss these determine a quadratic in $t$, whose minimiser, capped at the median port norm of the group's existing units, is tried as a third step. The opening step $t^\star$ is the best step measured, and the gain is $G_c=L_M(0)-L_M(t^\star)$. Up to eight groups are probed per update, half chosen by $u$ and half by $u/\kappa_\ell$.
 
@@ -226,7 +226,7 @@ The port is then opened at exactly the measured step and direction, growth befor
 
 \subsection{Without a budget}
 \label{sec:free}
-The same measurements allow the budget to be dropped. A unit is added when its confirmed gain exceeds $\lambda\kappa_\ell+\tau$ and removed when the upper confidence bound of its measured harm is below $\lambda\kappa_\ell$, where $\lambda\ge 0$ is a price in loss per parameter. At $\lambda=0$ there is no size preference: the final size is whatever the tests leave. Here $M$ and $S$ must come from data the weights are not trained on, since on training data extra capacity nearly always lowers the loss; we reserve 5{,}000 training examples for this purpose. \pending{keep this subsection only if the budget-free runs produce a usable result}
+The same measurements allow the budget to be dropped. A unit is added when its confirmed gain exceeds $\lambda\kappa_\ell+\tau$ and removed when the upper confidence bound of its measured harm is below $\lambda\kappa_\ell$, where $\lambda\ge 0$ is a price in loss per parameter. At $\lambda=0$ there is no size preference: the final size is whatever the tests leave. \pending{keep this subsection only if the budget-free runs produce a usable result}
 
 \section{What an Accepted Edit Guarantees}
 \label{sec:theory}
@@ -258,7 +258,7 @@ With $z=2$ and $q=2$ as run here, case (a) allows at most $0.046$ such edits per
 
 \begin{remark}[Scope]
 \label{rem:scope}
-The certificate concerns the loss at the current weights, immediately after the edit; it says nothing about later training. Independence holds exactly when $S$ is fresh data. With batch-statistics normalisation the per-sample losses within a batch are exchangeable but not independent, so the statement is exact for fixed normalisation statistics and approximate otherwise. Forced removals (\cref{sec:removal}) are outside it. The experiments use the normal-approximation rule (a); (b) is available by changing one margin.
+The certificate concerns the loss at the current weights, immediately after the edit; it says nothing about later training. Independence holds exactly when $S$ is fresh data; drawing it from a finite held-out set that earlier updates have also used is an approximation. With batch-statistics normalisation the per-sample losses within a batch are exchangeable but not independent, so the statement is exact for fixed normalisation statistics and approximate otherwise. Forced removals (\cref{sec:removal}) are outside it. The experiments use the normal-approximation rule (a); (b) is available by changing one margin.
 \end{remark}
 
 \section{Experiments}
@@ -336,7 +336,7 @@ A candidate bank of $k=4$ adds about 2\% to the parameter count held in memory a
 
 \section{Limitations}
 \label{sec:limitations}
-The certificate is local: it bounds the chance of accepting an edit that does not lower the loss now, not the effect on final accuracy. Under a budget, measurements use recent training batches, so a measured gain is a gain in training loss; only the budget-free variant measures on held-out data. Forced removals follow a ranking score without a guarantee, and all removal-only results rest on that score. Groups normalised across the edited axis cannot carry silent candidates, which leaves only the feed-forward widths of a transformer editable. Experiments are on CIFAR-100 with three convolutional backbones \pending{and one large-scale cell}; three seeds resolve differences of roughly half a point and no finer.
+The certificate is local: it bounds the chance of accepting an edit that does not lower the loss now, not the effect on final accuracy. The one-run networks of the measured variants train on 45{,}000 of the 50{,}000 training images, because 5{,}000 are withheld to measure edits; their retrained widths and every baseline use all 50{,}000. Forced removals follow a ranking score without a guarantee, and all removal-only results rest on that score. Groups normalised across the edited axis cannot carry silent candidates, which leaves only the feed-forward widths of a transformer editable. Experiments are on CIFAR-100 with three convolutional backbones \pending{and one large-scale cell}; three seeds resolve differences of roughly half a point and no finer.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -393,8 +393,7 @@ Threshold $\tau$ & $10^{-4}$ & measured growth \\
 Confidence multiplier $z$ & 2 & measured growth \\
 Proposals confirmed per update $q$ & 2 & measured growth \\
 Protection of a new unit & 1{,}000 steps & measured growth \\
-Measurement and confirmation batches & the two training batches before the update & measured growth, budgeted \\
- & two batches of 256 from 5{,}000 held-out training examples & budget-free \\
+Measurement and confirmation batches & 256 examples each, from 5{,}000 held-out training examples & measured growth \\
 \bottomrule
 \end{tabular}
 \end{table}
