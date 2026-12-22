@@ -1,0 +1,22 @@
+{
+  "arm": "cost",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "online",
+  "growth": "cost",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7347,
+  "final_val_acc": 0.7332,
+  "best_epoch": 95,
+  "params": 12552787,
+  "baseline_params": 14774436,
+  "port_init_counts": {
+    "grad": 113
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 2506.349440097809,
+  "train_seconds": 2494.9023628234863,
+  "checkpoint": "cost_s43.pt",
+  "gpu": "Tesla T4"
+}

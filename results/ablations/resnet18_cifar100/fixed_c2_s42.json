@@ -1,0 +1,20 @@
+{
+  "arm": "fixed",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "c2",
+  "growth": "grad",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7714,
+  "final_val_acc": 0.7699,
+  "best_epoch": 96,
+  "params": 9536888,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 4015.8908326625824,
+  "train_seconds": 3984.8774485588074,
+  "checkpoint": "fixed_c2_s42.pt",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}

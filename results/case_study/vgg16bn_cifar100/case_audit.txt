@@ -1,0 +1,34 @@
+TSR-X case study -- VGG-16-BN / CIFAR-100
+==============================================================================
+[1] checkpoint args   arch=vgg16_bn dataset=cifar100 cifar_stem=True k=4 update_interval=100
+                      budget_ratio=0.85 budget_end_frac=0.5 epochs=100 batch_size=128 seed=42
+[2] rediscovered 13 editable coupling groups; tap ids match the checkpoint (1 group(s) excluded as task-fixed)
+    exact C(n) spans all 54 parameter tensors; C(reference) = 14,774,436 = logged baseline
+[3] every tap resolved to an architecture location, in data-flow order:
+      tap  0  conv1.1                chain    64 -> 231   producers=['features.0']
+      tap  1  conv1.2                chain    64 -> 64    producers=['features.3']
+      tap  2  conv2.1                chain   128 -> 128   producers=['features.7']
+      tap  3  conv2.2                chain   128 -> 128   producers=['features.10']
+      tap  4  conv3.1                chain   256 -> 256   producers=['features.14']
+      tap  5  conv3.2                chain   256 -> 256   producers=['features.17']
+      tap  6  conv3.3                chain   256 -> 256   producers=['features.20']
+      tap  7  conv4.1                chain   512 -> 511   producers=['features.24']
+      tap  8  conv4.2                chain   512 -> 481   producers=['features.27']
+      tap  9  conv4.3                chain   512 -> 445   producers=['features.30']
+      tap 10  conv5.1                chain   512 -> 430   producers=['features.34']
+      tap 11  conv5.2                chain   512 -> 459   producers=['features.37']
+      tap 12  conv5.3                chain   512 -> 447   producers=['features.40']
+[4] parsed 486 decision records over 389 structural updates (steps 100..38900)
+    update grid: every 100 steps of 39000 (100 epochs x 390 steps, drop_last=True); 0 of 389 scheduled updates absent from the log
+[5] replayed 486 decisions; exact C(n) matches deployed_before AND deployed_after at all 389 updates
+    every logged width field matches the replay; every removal index within range
+    budget_at(step, total=39000, base=14,774,436, target=12,558,270, end_frac=0.5) reproduces all 486 logged budget_at_t values
+[6] checkpoint is the best-validation epoch 94 (steps up to 37,050); replayed widths at update 37,000 == discovered_widths, all 13 groups
+    C(exported) = 12,553,018 = checkpoint params, 15.04% below the dense reference (target was 85%)
+    19 logged decisions fall after the export (steps 37,100..38,900); net width change after export: {'conv1.1': 19, 'conv5.2': -1}
+    checkpoint tensor shapes == exported width + k=4 dormant candidates for all 13 groups (max port magnitude 0.0)
+[7] arms: reference      vgg16bn_cifar100.pt  73.36% at 14,774,436 params (arch vgg16_bn complete True)
+          TSR-X online   73.39% at 12,553,018 params
+          static matched 73.34% at 12,553,018 params
+
+All checks passed. These figures illustrate the mechanism of one run; they are not evidence of generality.

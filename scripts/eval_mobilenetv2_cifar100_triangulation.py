@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
 import torch.nn as nn
 from data.cifar import get_cifar100_loaders
+from bench.checkpoints import require_complete
 from bench.models import build_model
 from bench.train_static_matched import resize_model_to_widths
 
@@ -68,6 +69,7 @@ def main():
     # 1. Arm 1: Standard Static Reference
     print("Evaluating Arm 1: Standard Static Reference Baseline (MobileNetV2 CIFAR-100)...")
     ck1 = torch.load("results/reference/mobilenetv2_cifar100.pt", map_location="cpu", weights_only=False)
+    require_complete(ck1, "results/reference/mobilenetv2_cifar100.pt")
     m1 = build_model("mobilenet_v2", 100, cifar_stem=True).to(device)
     m1.load_state_dict(ck1["model_state_dict"])
     p1 = sum(p.numel() for p in m1.parameters() if p.requires_grad)

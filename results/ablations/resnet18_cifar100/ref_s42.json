@@ -1,0 +1,18 @@
+{
+  "arm": "ref",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "ref",
+  "best_val_acc": 0.7786,
+  "final_val_acc": 0.7781,
+  "best_epoch": 98,
+  "params": 11220132,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 4010.1187965869904,
+  "train_seconds": 3996.134302139282,
+  "checkpoint": "ref_s42.pt",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}

@@ -1,0 +1,22 @@
+{
+  "arm": "fixed",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 44,
+  "kind": "online",
+  "growth": "grad",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7716,
+  "final_val_acc": 0.7713,
+  "best_epoch": 93,
+  "params": 9536646,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 261
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3843.385700941086,
+  "train_seconds": 3834.4321978092194,
+  "checkpoint": "fixed_s44.pt",
+  "gpu": "NVIDIA A100-SXM4-80GB"
+}

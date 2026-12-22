@@ -1,0 +1,22 @@
+{
+  "arm": "alpha0.7",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "setting": "--budget-end-frac 0.7",
+  "best_val_acc": 0.7746,
+  "final_val_acc": 0.7744,
+  "best_epoch": 94,
+  "params": 9536724,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 126,
+    "random": 97
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3993.0330402851105,
+  "train_seconds": 3982.8674969673157,
+  "checkpoint": "alpha0.7_s42.pt",
+  "gpu": "NVIDIA A100-SXM4-80GB"
+}

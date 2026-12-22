@@ -1,0 +1,20 @@
+{
+  "arm": "nobank",
+  "arch": "mobilenet_v2",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "growth": "off",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.6782,
+  "final_val_acc": 0.6768,
+  "best_epoch": 97,
+  "params": 1995172,
+  "baseline_params": 2351972,
+  "port_init_counts": {},
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3122.97576379776,
+  "train_seconds": 3111.1330873966217,
+  "checkpoint": "nobank_s42.pt",
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

@@ -1,0 +1,3 @@
+arch,dataset,ref_top1,param_budget_c2,param_budget_tsr,param_budget_dP,flop_budget_c2,flop_budget_tsr,flop_budget_dP,flop_budget_dF,reference_flops,discovered_flops
+efficientnet_b0,cifar100,,,,,67.36999999999999,68.67,-20.97543117789522,-13.076003583407447,64189184,55795804
+efficientnet_b0,cifar10,,,,,90.78,90.03,-23.590088245872632,-14.114470969304227,63958784,54931340

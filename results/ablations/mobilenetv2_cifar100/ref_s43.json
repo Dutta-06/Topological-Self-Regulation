@@ -1,0 +1,18 @@
+{
+  "arm": "ref",
+  "arch": "mobilenet_v2",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "ref",
+  "best_val_acc": 0.6798,
+  "final_val_acc": 0.6785,
+  "best_epoch": 94,
+  "params": 2351972,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2500.289488554001,
+  "train_seconds": 2488.6454055309296,
+  "checkpoint": "ref_s43.pt",
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

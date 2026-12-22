@@ -1,0 +1,22 @@
+{
+  "arm": "fixed",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "online",
+  "growth": "grad",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7756,
+  "final_val_acc": 0.7746,
+  "best_epoch": 96,
+  "params": 9536942,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 247
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 4141.642323732376,
+  "train_seconds": 4132.017137765884,
+  "checkpoint": "fixed_s43.pt",
+  "gpu": "Tesla T4"
+}

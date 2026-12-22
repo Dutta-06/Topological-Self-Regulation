@@ -1,0 +1,31 @@
+{
+  "case": "resnet18_cifar100",
+  "title": "ResNet-18 / CIFAR-100",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "baseline_params": 11220132,
+  "final_params": 9536305,
+  "target_params": 9537112,
+  "budget_ratio": 0.85,
+  "total_steps": 39000,
+  "steps_per_epoch": 390,
+  "checkpoint_step": 37400,
+  "checkpoint_epoch": 95,
+  "arms": {
+    "reference": {
+      "checkpoint": "resnet18_cifar100_stem.pt",
+      "params": 11220132,
+      "top1": 0.779
+    },
+    "tsrx_online": {
+      "checkpoint": "resnet18_cifar100_two_regime.pt",
+      "params": 9536305,
+      "top1": 0.7764
+    },
+    "static_matched": {
+      "checkpoint": "resnet18_cifar100_two_regime.pt",
+      "params": 9536305,
+      "top1": 0.7762
+    }
+  }
+}

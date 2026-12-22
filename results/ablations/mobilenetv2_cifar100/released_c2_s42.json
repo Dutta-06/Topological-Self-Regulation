@@ -1,0 +1,20 @@
+{
+  "arm": "released",
+  "arch": "mobilenet_v2",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "c2",
+  "growth": "grad",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.6756,
+  "final_val_acc": 0.674,
+  "best_epoch": 97,
+  "params": 1997230,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2553.128363609314,
+  "train_seconds": 2543.582507133484,
+  "checkpoint": "released_c2_s42.pt",
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

@@ -1,0 +1,22 @@
+{
+  "arm": "released",
+  "arch": "mobilenet_v2",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "online",
+  "growth": "grad",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.6888,
+  "final_val_acc": 0.687,
+  "best_epoch": 98,
+  "params": 1978858,
+  "baseline_params": 2351972,
+  "port_init_counts": {
+    "grad": 1
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3420.0289051532745,
+  "train_seconds": 3409.2340631484985,
+  "checkpoint": "released_s43.pt",
+  "gpu": "NVIDIA A100-SXM4-40GB"
+}

@@ -206,6 +206,9 @@ def main():
         sys.exit(1)
 
     data = torch.load(summary_path, map_location="cpu", weights_only=False)
+    if data.get("cifar_stem") is not True:
+        print("Error: stale Tiny-ImageNet summary. Rerun the corrected evaluator before generating this report.")
+        sys.exit(1)
     out_dir = Path("reports")
     out_dir.mkdir(parents=True, exist_ok=True)
 

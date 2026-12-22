@@ -1,0 +1,22 @@
+{
+  "arm": "cost",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "growth": "cost",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7717,
+  "final_val_acc": 0.7713,
+  "best_epoch": 94,
+  "params": 9536880,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 262
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3857.18799328804,
+  "train_seconds": 3849.35613322258,
+  "checkpoint": "cost_s42.pt",
+  "gpu": "Tesla T4"
+}

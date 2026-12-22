@@ -1,0 +1,19 @@
+{
+  "arm": "oto",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "c2",
+  "source_checkpoint": "/kaggle/working/c2/vgg16bn_cifar100/oto_s42_widths.pt",
+  "best_val_acc": 0.7276,
+  "final_val_acc": 0.7268,
+  "best_epoch": 95,
+  "params": 12554745,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2367.531754255295,
+  "train_seconds": 2357.0290076732635,
+  "checkpoint": "oto_c2_s42.pt",
+  "gpu": "Tesla T4"
+}

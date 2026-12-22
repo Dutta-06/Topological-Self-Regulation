@@ -1,0 +1,31 @@
+{
+  "case": "vgg16bn_cifar100",
+  "title": "VGG-16-BN / CIFAR-100",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "baseline_params": 14774436,
+  "final_params": 12553018,
+  "target_params": 12558270,
+  "budget_ratio": 0.85,
+  "total_steps": 39000,
+  "steps_per_epoch": 390,
+  "checkpoint_step": 37000,
+  "checkpoint_epoch": 94,
+  "arms": {
+    "reference": {
+      "checkpoint": "vgg16bn_cifar100.pt",
+      "params": 14774436,
+      "top1": 0.7336
+    },
+    "tsrx_online": {
+      "checkpoint": "vgg16bn_cifar100_two_regime.pt",
+      "params": 12553018,
+      "top1": 0.7339
+    },
+    "static_matched": {
+      "checkpoint": "vgg16bn_cifar100_two_regime.pt",
+      "params": 12553018,
+      "top1": 0.7334
+    }
+  }
+}

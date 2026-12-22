@@ -8,9 +8,9 @@
 | :--- | :---: | :---: | :---: |
 | **Active Parameters** | 2,480,072 | 2,101,085 | 2,101,085 |
 | **Parameter Reduction** | 0.0% (Baseline) | -15.28% | -15.28% |
-| **Forward FLOPs** | 49.4 M | 28.8 M | 28.8 M |
-| **FLOP Reduction** | 0.0% (Baseline) | -41.70% | -41.70% |
-| **Top-1 Test Accuracy** | 15.57% | 16.63% | **14.42%** |
-| **Top-5 Test Accuracy** | 37.50% | 40.24% | **37.03%** |
-| **Dual Dominance Top-1 Δ**| — | — | **-1.15%** |
-| **Plasticity Benefit Δ** | — | — | **-2.21%** |
+| **Forward FLOPs** | 196.1 M | 113.7 M | 113.7 M |
+| **FLOP Reduction** | 0.0% (Baseline) | -42.02% | -42.02% |
+| **Top-1 Test Accuracy** | 44.74% | 43.07% | **44.76%** |
+| **Top-5 Test Accuracy** | 72.23% | 70.68% | **72.16%** |
+| **Dual Dominance Top-1 Δ**| — | — | **+0.02%** |
+| **Plasticity Benefit Δ** | — | — | **+1.69%** |

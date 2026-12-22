@@ -1,0 +1,20 @@
+{
+  "arm": "off",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "c2",
+  "growth": "off",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.7775,
+  "final_val_acc": 0.7766,
+  "best_epoch": 93,
+  "params": 9534957,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2693.1998748779297,
+  "train_seconds": 2684.6845355033875,
+  "checkpoint": "off_c2_s43.pt",
+  "gpu": "Tesla T4"
+}

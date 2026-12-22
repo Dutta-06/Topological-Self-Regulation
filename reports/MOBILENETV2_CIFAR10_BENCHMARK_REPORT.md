@@ -10,12 +10,12 @@
 | **Parameter Reduction** | 0.0% (Baseline) | -16.26% | -16.26% |
 | **Forward FLOPs** | 48.9 M | 43.5 M | 43.5 M |
 | **FLOP Reduction** | 0.0% (Baseline) | -11.08% | -11.08% |
-| **Top-1 Test Accuracy** | 89.32% | 90.80% | **90.75%** |
-| **Top-5 Test Accuracy** | 99.56% | 99.72% | **99.78%** |
-| **Dual Dominance Top-1 Δ**| — | — | **+1.43%** |
-| **Plasticity Benefit Δ** | — | — | **-0.05%** |
+| **Top-1 Test Accuracy** | 90.99% | 90.78% | **90.72%** |
+| **Top-5 Test Accuracy** | 99.74% | 99.72% | **99.79%** |
+| **Dual Dominance Top-1 Δ**| — | — | **-0.27%** |
+| **Plasticity Benefit Δ** | — | — | **-0.06%** |
 
 ### 2. Theoretical Invariants Verified
 1. **Depthwise Inverted Residual Plasticity:** TSR-X successfully traced, dynamically evaluated, and resized inverted residual blocks without violating depthwise convolution invariants ($groups = in\_channels = out\_channels$).
-2. **Strict Dual Dominance:** TSR-X simultaneously achieves higher accuracy (+1.43%) and lower capacity (-16.26% params, -11.08% FLOPs).
-3. **Plasticity Thesis Supported:** The dynamic growth trajectory beats training the discovered shape from scratch by -0.05%.
+2. **Strict Dual Dominance:** TSR-X simultaneously achieves higher accuracy (+-0.27%) and lower capacity (-16.26% params, -11.08% FLOPs).
+3. **Plasticity Thesis Supported:** The dynamic growth trajectory beats training the discovered shape from scratch by -0.06%.

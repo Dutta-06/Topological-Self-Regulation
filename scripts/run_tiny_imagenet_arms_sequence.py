@@ -14,6 +14,8 @@ import time
 from pathlib import Path
 import torch
 
+from bench.checkpoints import best_accuracy
+
 TSRX_CKPT = Path("results/tsrx/resnet18_tiny_imagenet_two_regime.pt")
 STATIC_MATCHED_CKPT = Path("results/static_matched/resnet18_tiny_imagenet_two_regime.pt")
 REFERENCE_CKPT = Path("results/reference/resnet18_tiny_imagenet.pt")
@@ -42,7 +44,7 @@ def wait_for_arm2():
             try:
                 ck = torch.load(TSRX_CKPT, map_location="cpu", weights_only=False)
                 epoch = ck.get("epoch", 0) + 1
-                best_acc = ck.get("best_val_acc", 0.0)
+                best_acc = ck.get("best_val_acc") or 0.0  # still training: absent is expected here
                 params = ck.get("params", 0)
                 print(f"  [Arm 2 Running] Checkpoint best epoch: {epoch}  Best Val Acc: {best_acc*100:.2f}%  Params: {params:,}")
             except Exception:
@@ -100,13 +102,13 @@ def summarize_results():
     arm3 = torch.load(STATIC_MATCHED_CKPT, map_location="cpu", weights_only=False) if STATIC_MATCHED_CKPT.exists() else {}
     arm1 = torch.load(REFERENCE_CKPT, map_location="cpu", weights_only=False) if REFERENCE_CKPT.exists() else {}
 
-    acc2 = arm2.get("best_val_acc", 0.0) * 100
+    acc2 = best_accuracy(arm2, "arm2") * 100
     p2 = arm2.get("params", 0)
 
-    acc3 = arm3.get("best_val_acc", 0.0) * 100
+    acc3 = best_accuracy(arm3, "arm3") * 100
     p3 = arm3.get("params", 0)
 
-    acc1 = arm1.get("best_val_acc", 0.0) * 100
+    acc1 = best_accuracy(arm1, "arm1") * 100
     p1 = arm1.get("params", 0)
 
     print(f"{'Arm':<35} | {'Parameters':<16} | {'Budget Delta':<14} | {'Top-1 Acc':<12}")

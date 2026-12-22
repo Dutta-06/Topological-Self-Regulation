@@ -1,0 +1,130 @@
+{
+  "case": "vgg16bn_cifar100",
+  "n_images": 2048,
+  "locations_per_image": 8,
+  "stages": [
+    "features.1",
+    "features.4",
+    "features.11",
+    "features.21",
+    "features.28",
+    "features.35",
+    "features.41"
+  ],
+  "top1": {
+    "reference": 0.7336,
+    "static_matched": 0.7332,
+    "tsrx_online": 0.7339
+  },
+  "cka": {
+    "features.1": {
+      "reference|static_matched": 0.9579159617424011,
+      "reference|tsrx_online": 0.7866586446762085,
+      "static_matched|tsrx_online": 0.840222954750061
+    },
+    "features.4": {
+      "reference|static_matched": 0.9313855767250061,
+      "reference|tsrx_online": 0.927826464176178,
+      "static_matched|tsrx_online": 0.9287269711494446
+    },
+    "features.11": {
+      "reference|static_matched": 0.8746896982192993,
+      "reference|tsrx_online": 0.8759079575538635,
+      "static_matched|tsrx_online": 0.8765527606010437
+    },
+    "features.21": {
+      "reference|static_matched": 0.6972821354866028,
+      "reference|tsrx_online": 0.6972895264625549,
+      "static_matched|tsrx_online": 0.7023495435714722
+    },
+    "features.28": {
+      "reference|static_matched": 0.7066371440887451,
+      "reference|tsrx_online": 0.7221111059188843,
+      "static_matched|tsrx_online": 0.7161094546318054
+    },
+    "features.35": {
+      "reference|static_matched": 0.5582138895988464,
+      "reference|tsrx_online": 0.5625036954879761,
+      "static_matched|tsrx_online": 0.5734928250312805
+    },
+    "features.41": {
+      "reference|static_matched": 0.7055624127388,
+      "reference|tsrx_online": 0.7126035690307617,
+      "static_matched|tsrx_online": 0.7213123440742493
+    }
+  },
+  "effective_rank": {
+    "features.1": {
+      "reference": 5.454658508300781,
+      "static_matched": 6.846066474914551,
+      "tsrx_online": 4.590023517608643
+    },
+    "features.4": {
+      "reference": 13.610219955444336,
+      "static_matched": 13.656595230102539,
+      "tsrx_online": 13.611954689025879
+    },
+    "features.11": {
+      "reference": 27.512672424316406,
+      "static_matched": 27.16646385192871,
+      "tsrx_online": 28.527528762817383
+    },
+    "features.21": {
+      "reference": 45.57341384887695,
+      "static_matched": 49.3321647644043,
+      "tsrx_online": 49.325965881347656
+    },
+    "features.28": {
+      "reference": 35.09641647338867,
+      "static_matched": 33.87049102783203,
+      "tsrx_online": 36.973548889160156
+    },
+    "features.35": {
+      "reference": 18.102941513061523,
+      "static_matched": 16.04547882080078,
+      "tsrx_online": 18.322126388549805
+    },
+    "features.41": {
+      "reference": 52.935909271240234,
+      "static_matched": 49.8302001953125,
+      "tsrx_online": 52.706260681152344
+    }
+  },
+  "width": {
+    "features.1": {
+      "reference": 64,
+      "static_matched": 231,
+      "tsrx_online": 231
+    },
+    "features.4": {
+      "reference": 64,
+      "static_matched": 64,
+      "tsrx_online": 64
+    },
+    "features.11": {
+      "reference": 128,
+      "static_matched": 128,
+      "tsrx_online": 128
+    },
+    "features.21": {
+      "reference": 256,
+      "static_matched": 256,
+      "tsrx_online": 256
+    },
+    "features.28": {
+      "reference": 512,
+      "static_matched": 481,
+      "tsrx_online": 481
+    },
+    "features.35": {
+      "reference": 512,
+      "static_matched": 430,
+      "tsrx_online": 430
+    },
+    "features.41": {
+      "reference": 512,
+      "static_matched": 447,
+      "tsrx_online": 447
+    }
+  }
+}

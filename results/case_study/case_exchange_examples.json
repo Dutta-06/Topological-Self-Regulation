@@ -1,0 +1,411 @@
+{
+  "case": "resnet18_cifar100",
+  "featured_step": 3000,
+  "arms": {
+    "reference": {
+      "checkpoint": "resnet18_cifar100_stem.pt",
+      "params": 11220132,
+      "top1": 0.779
+    },
+    "tsrx_online": {
+      "checkpoint": "resnet18_cifar100_two_regime.pt",
+      "params": 9536305,
+      "top1": 0.7764
+    },
+    "static_matched": {
+      "checkpoint": "resnet18_cifar100_two_regime.pt",
+      "params": 9536305,
+      "top1": 0.7762
+    }
+  },
+  "examples": [
+    {
+      "step": 3000,
+      "epoch": 7.6923,
+      "regime": "optimality",
+      "grow": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "candidate": 0,
+        "u_norm": 0.10984067618846893,
+        "gamma": 8.959272119777238e-05,
+        "kappa_logged": 1226.0,
+        "kappa_exact": 1154,
+        "width_before": 68,
+        "width_after": 69,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "prune": {
+        "tap": 19,
+        "group": "layer4 trunk",
+        "unit_index": 455,
+        "saliency": 0.012299463152885437,
+        "saliency_scale": 0.056083355098962784,
+        "first_order_share": 0.040449840617834174,
+        "rho": 8.734173521435475e-07,
+        "kappa_logged": 14082.0,
+        "kappa_exact": 13970,
+        "width_before": 501,
+        "width_after": 500,
+        "producers": [
+          "layer4.0.conv2",
+          "layer4.0.downsample.0",
+          "layer4.1.conv2"
+        ],
+        "affine": [
+          "layer4.0.bn2",
+          "layer4.0.downsample.1",
+          "layer4.1.bn2"
+        ],
+        "consumers": [
+          "layer4.1.conv1",
+          "fc"
+        ]
+      },
+      "params": {
+        "before": 10960462,
+        "after": 10947646,
+        "budget_at_t": 10961206,
+        "exact_delta": -12816,
+        "projected_delta": -12856
+      },
+      "logged_surrogate_delta": -0.0975412130355835,
+      "tensors": {
+        "layer1.1.conv1.weight": {
+          "before": [
+            68,
+            64,
+            3,
+            3
+          ],
+          "after": [
+            69,
+            64,
+            3,
+            3
+          ]
+        },
+        "layer1.1.bn1.weight": {
+          "before": [
+            68
+          ],
+          "after": [
+            69
+          ]
+        },
+        "layer1.1.bn1.bias": {
+          "before": [
+            68
+          ],
+          "after": [
+            69
+          ]
+        },
+        "layer1.1.conv2.weight": {
+          "before": [
+            64,
+            68,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            69,
+            3,
+            3
+          ]
+        },
+        "layer4.0.conv2.weight": {
+          "before": [
+            501,
+            512,
+            3,
+            3
+          ],
+          "after": [
+            500,
+            512,
+            3,
+            3
+          ]
+        },
+        "layer4.0.bn2.weight": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "layer4.0.bn2.bias": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "layer4.0.downsample.0.weight": {
+          "before": [
+            501,
+            256,
+            1,
+            1
+          ],
+          "after": [
+            500,
+            256,
+            1,
+            1
+          ]
+        },
+        "layer4.0.downsample.1.weight": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "layer4.0.downsample.1.bias": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "layer4.1.conv1.weight": {
+          "before": [
+            500,
+            501,
+            3,
+            3
+          ],
+          "after": [
+            500,
+            500,
+            3,
+            3
+          ]
+        },
+        "layer4.1.conv2.weight": {
+          "before": [
+            501,
+            500,
+            3,
+            3
+          ],
+          "after": [
+            500,
+            500,
+            3,
+            3
+          ]
+        },
+        "layer4.1.bn2.weight": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "layer4.1.bn2.bias": {
+          "before": [
+            501
+          ],
+          "after": [
+            500
+          ]
+        },
+        "fc.weight": {
+          "before": [
+            100,
+            501
+          ],
+          "after": [
+            100,
+            500
+          ]
+        }
+      }
+    },
+    {
+      "step": 26700,
+      "epoch": 68.4615,
+      "regime": "optimality",
+      "grow": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "candidate": 0,
+        "u_norm": 0.081821508705616,
+        "gamma": 8.893642250610434e-05,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 138,
+        "width_after": 139,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "prune": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "unit_index": 137,
+        "saliency": 0.0006929324008524418,
+        "saliency_scale": 0.004579408094286919,
+        "first_order_share": 0.016438360877760336,
+        "rho": 7.53187392230915e-07,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 138,
+        "width_after": 137,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "params": {
+        "before": 9536257,
+        "after": 9536257,
+        "budget_at_t": 9537112,
+        "exact_delta": 0,
+        "projected_delta": 0
+      },
+      "logged_surrogate_delta": -0.08112857630476356,
+      "tensors": {}
+    },
+    {
+      "step": 32400,
+      "epoch": 83.0769,
+      "regime": "optimality",
+      "grow": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "candidate": 0,
+        "u_norm": 0.034457359462976456,
+        "gamma": 3.74536515901918e-05,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 165,
+        "width_after": 166,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "prune": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "unit_index": 164,
+        "saliency": 4.535162588581443e-05,
+        "saliency_scale": 0.000600453233346343,
+        "first_order_share": 0.02157596950568195,
+        "rho": 4.929524552805916e-08,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 165,
+        "width_after": 164,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "params": {
+        "before": 9536305,
+        "after": 9536305,
+        "budget_at_t": 9537112,
+        "exact_delta": 0,
+        "projected_delta": 0
+      },
+      "logged_surrogate_delta": -0.03441200783709064,
+      "tensors": {}
+    },
+    {
+      "step": 35700,
+      "epoch": 91.5385,
+      "regime": "optimality",
+      "grow": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "candidate": 0,
+        "u_norm": 0.02101663500070572,
+        "gamma": 2.2844168479027957e-05,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 165,
+        "width_after": 166,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "prune": {
+        "tap": 3,
+        "group": "layer1.1 inner",
+        "unit_index": 164,
+        "saliency": 4.3102450035803486e-06,
+        "saliency_scale": 0.0004028815310448408,
+        "first_order_share": 0.017504415039117503,
+        "rho": 4.685048916935162e-09,
+        "kappa_logged": 920.0,
+        "kappa_exact": 848,
+        "width_before": 165,
+        "width_after": 164,
+        "producers": [
+          "layer1.1.conv1"
+        ],
+        "affine": [
+          "layer1.1.bn1"
+        ],
+        "consumers": [
+          "layer1.1.conv2"
+        ]
+      },
+      "params": {
+        "before": 9536305,
+        "after": 9536305,
+        "budget_at_t": 9537112,
+        "exact_delta": 0,
+        "projected_delta": 0
+      },
+      "logged_surrogate_delta": -0.02101232475570214,
+      "tensors": {}
+    }
+  ]
+}

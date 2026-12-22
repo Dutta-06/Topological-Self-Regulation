@@ -1,0 +1,22 @@
+{
+  "arm": "hmax_10",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "setting": "--H-max 10",
+  "best_val_acc": 0.7762,
+  "final_val_acc": 0.7762,
+  "best_epoch": 99,
+  "params": 9536346,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 92,
+    "random": 107
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3865.7196292877197,
+  "train_seconds": 3858.634038209915,
+  "checkpoint": "hmax_10_s42.pt",
+  "gpu": "Tesla T4"
+}

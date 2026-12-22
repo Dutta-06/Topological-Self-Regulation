@@ -1,0 +1,20 @@
+{
+  "arm": "released",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "c2",
+  "growth": "grad",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.7748,
+  "final_val_acc": 0.7748,
+  "best_epoch": 99,
+  "params": 9536942,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 3014.4305386543274,
+  "train_seconds": 3006.4106464385986,
+  "checkpoint": "released_c2_s43.pt",
+  "gpu": "Tesla T4"
+}

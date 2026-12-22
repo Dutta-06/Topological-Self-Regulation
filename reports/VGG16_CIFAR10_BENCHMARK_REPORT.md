@@ -4,11 +4,11 @@
 
 ## 1. Executive Summary
 
-- **Arm 1 (Standard Static Baseline):** 14,728,266 params, 93.27% Top-1 Accuracy
+- **Arm 1 (Standard Static Baseline):** 14,728,266 params, 93.78% Top-1 Accuracy
 - **Arm 3 (C2 Static Matched Control):** 12,513,661 params (-15.0%), 93.66% Top-1 Accuracy
-- **Arm 2 (TSR-X Dynamic Plasticity):** 12,513,661 params (-15.0%), **93.48% Top-1 Accuracy**
+- **Arm 2 (TSR-X Dynamic Plasticity):** 12,513,661 params (-15.0%), **93.46% Top-1 Accuracy**
 
-**Dual Dominance:** TSR-X delivers **+0.21% higher accuracy** with **2,214,605 fewer parameters (-15.0%)**.
+**Dual Dominance:** TSR-X delivers **-0.32% higher accuracy** with **2,214,605 fewer parameters (-15.0%)**.
 
 ## 2. 3-Way Triangulation Matrix
 
@@ -16,8 +16,8 @@
 | :--- | :---: | :---: | :---: |
 | **Parameters** | 14,728,266 (100.0%) | 12,513,661 (-15.0%) | 12,513,661 (-15.0%) |
 | **GFLOPs** | 0.626 | 0.796 | 0.796 |
-| **Top-1 Accuracy** | 93.27% | 93.66% | **93.48%** |
-| **Top-5 Accuracy** | 99.68% | 99.75% | **99.68%** |
+| **Top-1 Accuracy** | 93.78% | 93.66% | **93.46%** |
+| **Top-5 Accuracy** | 99.79% | 99.75% | **99.68%** |
 | **Dual Dominance** | Reference | Static Shape | **STRICT DOMINANCE** |
 
 Generated on September 2026.

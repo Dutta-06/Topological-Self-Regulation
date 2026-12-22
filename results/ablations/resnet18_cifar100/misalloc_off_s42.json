@@ -1,0 +1,19 @@
+{
+  "arm": "misalloc_off",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "growth": "off",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.7571,
+  "final_val_acc": 0.7542,
+  "best_epoch": 91,
+  "params": 9532416,
+  "baseline_params": 11243805,
+  "port_init_counts": {},
+  "gpu": "NVIDIA A100-SXM4-40GB",
+  "train_seconds": 2419.3,
+  "wall_seconds": 2429.4,
+  "checkpoint": "misalloc_off_s42.pt"
+}

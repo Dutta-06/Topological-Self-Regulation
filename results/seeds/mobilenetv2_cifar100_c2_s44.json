@@ -1,0 +1,12 @@
+{
+  "arm": "c2",
+  "arch": "mobilenet_v2",
+  "dataset": "cifar100",
+  "seed": 44,
+  "best_val_acc": 0.6742,
+  "params": 1992323,
+  "epoch": 98,
+  "seconds": 3678.8818759918213,
+  "checkpoint": "mobilenetv2_cifar100_c2_s44.pt",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU"
+}

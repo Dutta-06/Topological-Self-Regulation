@@ -1,0 +1,20 @@
+{
+  "arm": "fixed",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "c2",
+  "growth": "grad",
+  "exchange_order": "grow_first",
+  "best_val_acc": 0.7329,
+  "final_val_acc": 0.732,
+  "best_epoch": 97,
+  "params": 12554701,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2465.110300540924,
+  "train_seconds": 2455.166637659073,
+  "checkpoint": "fixed_c2_s42.pt",
+  "gpu": "Tesla T4"
+}

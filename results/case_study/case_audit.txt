@@ -1,0 +1,33 @@
+TSR-X case study -- ResNet-18 / CIFAR-100
+==============================================================================
+[1] checkpoint args   arch=resnet18 dataset=cifar100 cifar_stem=True k=4 update_interval=100
+                      budget_ratio=0.85 budget_end_frac=0.5 epochs=100 batch_size=128 seed=42
+[2] rediscovered 12 editable coupling groups; tap ids match the checkpoint (1 group(s) excluded as task-fixed)
+    exact C(n) spans all 62 parameter tensors; C(reference) = 11,220,132 = logged baseline
+[3] every tap resolved to an architecture location, in data-flow order:
+      tap  4  stem + layer1 trunk    trunk    64 -> 47    producers=['conv1', 'layer1.0.conv2', 'layer1.1.conv2']
+      tap  1  layer1.0 inner         inner    64 -> 62    producers=['layer1.0.conv1']
+      tap  3  layer1.1 inner         inner    64 -> 165   producers=['layer1.1.conv1']
+      tap  5  layer2.0 inner         inner   128 -> 128   producers=['layer2.0.conv1']
+      tap  9  layer2 trunk           trunk   128 -> 128   producers=['layer2.0.conv2', 'layer2.0.downsample.0', 'layer2.1.conv2']
+      tap  8  layer2.1 inner         inner   128 -> 128   producers=['layer2.1.conv1']
+      tap 10  layer3.0 inner         inner   256 -> 256   producers=['layer3.0.conv1']
+      tap 14  layer3 trunk           trunk   256 -> 256   producers=['layer3.0.conv2', 'layer3.0.downsample.0', 'layer3.1.conv2']
+      tap 13  layer3.1 inner         inner   256 -> 244   producers=['layer3.1.conv1']
+      tap 15  layer4.0 inner         inner   512 -> 512   producers=['layer4.0.conv1']
+      tap 19  layer4 trunk           trunk   512 -> 423   producers=['layer4.0.conv2', 'layer4.0.downsample.0', 'layer4.1.conv2']
+      tap 18  layer4.1 inner         inner   512 -> 461   producers=['layer4.1.conv1']
+[4] parsed 447 decision records over 389 structural updates (steps 100..38900)
+    update grid: every 100 steps of 39000 (100 epochs x 390 steps, drop_last=True); 0 of 389 scheduled updates absent from the log
+[5] replayed 447 decisions; exact C(n) matches deployed_before AND deployed_after at all 389 updates
+    every logged width field matches the replay; every removal index within range
+    budget_at(step, total=39000, base=11,220,132, target=9,537,112, end_frac=0.5) reproduces all 447 logged budget_at_t values
+[6] checkpoint is the best-validation epoch 95 (steps up to 37,440); replayed widths at update 37,400 == discovered_widths, all 12 groups
+    C(exported) = 9,536,305 = checkpoint params, 15.01% below the dense reference (target was 85%)
+    15 logged decisions fall after the export (steps 37,500..38,900); net width change after export: none
+    checkpoint tensor shapes == exported width + k=4 dormant candidates for all 12 groups (max port magnitude 0.0)
+[7] arms: reference      resnet18_cifar100_stem.pt  77.90% at 11,220,132 params (stem (64, 3, 3, 3))
+          TSR-X online   77.64% at 9,536,305 params
+          static matched 77.62% at 9,536,305 params
+
+All checks passed. These figures illustrate the mechanism of one run; they are not evidence of generality.

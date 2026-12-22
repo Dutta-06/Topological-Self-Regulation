@@ -1,0 +1,23 @@
+{
+  "arm": "released",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "growth": "grad",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.7715,
+  "final_val_acc": 0.7712,
+  "best_epoch": 98,
+  "params": 11219402,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 169,
+    "random": 202
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 4103.1066772937775,
+  "train_seconds": 4095.667952299118,
+  "checkpoint": "released_s42.pt",
+  "gpu": "Tesla T4"
+}

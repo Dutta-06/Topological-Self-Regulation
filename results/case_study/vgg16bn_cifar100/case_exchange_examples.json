@@ -1,0 +1,828 @@
+{
+  "case": "vgg16bn_cifar100",
+  "featured_step": 20500,
+  "arms": {
+    "reference": {
+      "checkpoint": "vgg16bn_cifar100.pt",
+      "params": 14774436,
+      "top1": 0.7336
+    },
+    "tsrx_online": {
+      "checkpoint": "vgg16bn_cifar100_two_regime.pt",
+      "params": 12553018,
+      "top1": 0.7339
+    },
+    "static_matched": {
+      "checkpoint": "vgg16bn_cifar100_two_regime.pt",
+      "params": 12553018,
+      "top1": 0.7334
+    }
+  },
+  "examples": [
+    {
+      "step": 20500,
+      "epoch": 52.5641,
+      "regime": "optimality",
+      "grow": {
+        "tap": 0,
+        "group": "conv1.1",
+        "candidate": 2,
+        "u_norm": 0.1530485302209854,
+        "gamma": 0.00023839334925387137,
+        "kappa_logged": 642.0,
+        "kappa_exact": 606,
+        "width_before": 65,
+        "width_after": 66,
+        "producers": [
+          "features.0"
+        ],
+        "affine": [
+          "features.1"
+        ],
+        "consumers": [
+          "features.3"
+        ]
+      },
+      "prune": {
+        "tap": 11,
+        "group": "conv5.2",
+        "unit_index": 218,
+        "saliency": 0.0008758078329265118,
+        "saliency_scale": 0.0062836515717208385,
+        "first_order_share": 0.0799077747162697,
+        "rho": 1.0905339720165754e-07,
+        "kappa_logged": 8031.0,
+        "kappa_exact": 7959,
+        "width_before": 463,
+        "width_after": 462,
+        "producers": [
+          "features.37"
+        ],
+        "affine": [
+          "features.38"
+        ],
+        "consumers": [
+          "features.40"
+        ]
+      },
+      "params": {
+        "before": 12557761,
+        "after": 12550408,
+        "budget_at_t": 12558270,
+        "exact_delta": -7353,
+        "projected_delta": -7389
+      },
+      "logged_surrogate_delta": -0.1521727223880589,
+      "tensors": {
+        "features.0.weight": {
+          "before": [
+            65,
+            3,
+            3,
+            3
+          ],
+          "after": [
+            66,
+            3,
+            3,
+            3
+          ]
+        },
+        "features.0.bias": {
+          "before": [
+            65
+          ],
+          "after": [
+            66
+          ]
+        },
+        "features.1.weight": {
+          "before": [
+            65
+          ],
+          "after": [
+            66
+          ]
+        },
+        "features.1.bias": {
+          "before": [
+            65
+          ],
+          "after": [
+            66
+          ]
+        },
+        "features.3.weight": {
+          "before": [
+            64,
+            65,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            66,
+            3,
+            3
+          ]
+        },
+        "features.37.weight": {
+          "before": [
+            463,
+            437,
+            3,
+            3
+          ],
+          "after": [
+            462,
+            437,
+            3,
+            3
+          ]
+        },
+        "features.37.bias": {
+          "before": [
+            463
+          ],
+          "after": [
+            462
+          ]
+        },
+        "features.38.weight": {
+          "before": [
+            463
+          ],
+          "after": [
+            462
+          ]
+        },
+        "features.38.bias": {
+          "before": [
+            463
+          ],
+          "after": [
+            462
+          ]
+        },
+        "features.40.weight": {
+          "before": [
+            447,
+            463,
+            3,
+            3
+          ],
+          "after": [
+            447,
+            462,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "step": 24600,
+      "epoch": 63.0769,
+      "regime": "optimality",
+      "grow": {
+        "tap": 0,
+        "group": "conv1.1",
+        "candidate": 2,
+        "u_norm": 0.16267754137516022,
+        "gamma": 0.00025339180899557664,
+        "kappa_logged": 642.0,
+        "kappa_exact": 606,
+        "width_before": 106,
+        "width_after": 107,
+        "producers": [
+          "features.0"
+        ],
+        "affine": [
+          "features.1"
+        ],
+        "consumers": [
+          "features.3"
+        ]
+      },
+      "prune": {
+        "tap": 10,
+        "group": "conv5.1",
+        "unit_index": 288,
+        "saliency": 0.0005043767741881311,
+        "saliency_scale": 0.004436546936631203,
+        "first_order_share": 0.08967790677137617,
+        "rho": 6.11588182597467e-08,
+        "kappa_logged": 8247.0,
+        "kappa_exact": 8175,
+        "width_before": 436,
+        "width_after": 435,
+        "producers": [
+          "features.34"
+        ],
+        "affine": [
+          "features.35"
+        ],
+        "consumers": [
+          "features.37"
+        ]
+      },
+      "params": {
+        "before": 12558208,
+        "after": 12550639,
+        "budget_at_t": 12558270,
+        "exact_delta": -7569,
+        "projected_delta": -7605
+      },
+      "logged_surrogate_delta": -0.16217316460097206,
+      "tensors": {
+        "features.0.weight": {
+          "before": [
+            106,
+            3,
+            3,
+            3
+          ],
+          "after": [
+            107,
+            3,
+            3,
+            3
+          ]
+        },
+        "features.0.bias": {
+          "before": [
+            106
+          ],
+          "after": [
+            107
+          ]
+        },
+        "features.1.weight": {
+          "before": [
+            106
+          ],
+          "after": [
+            107
+          ]
+        },
+        "features.1.bias": {
+          "before": [
+            106
+          ],
+          "after": [
+            107
+          ]
+        },
+        "features.3.weight": {
+          "before": [
+            64,
+            106,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            107,
+            3,
+            3
+          ]
+        },
+        "features.34.weight": {
+          "before": [
+            436,
+            446,
+            3,
+            3
+          ],
+          "after": [
+            435,
+            446,
+            3,
+            3
+          ]
+        },
+        "features.34.bias": {
+          "before": [
+            436
+          ],
+          "after": [
+            435
+          ]
+        },
+        "features.35.weight": {
+          "before": [
+            436
+          ],
+          "after": [
+            435
+          ]
+        },
+        "features.35.bias": {
+          "before": [
+            436
+          ],
+          "after": [
+            435
+          ]
+        },
+        "features.37.weight": {
+          "before": [
+            462,
+            436,
+            3,
+            3
+          ],
+          "after": [
+            462,
+            435,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "step": 28600,
+      "epoch": 73.3333,
+      "regime": "optimality",
+      "grow": {
+        "tap": 0,
+        "group": "conv1.1",
+        "candidate": 2,
+        "u_norm": 0.20657844841480255,
+        "gamma": 0.0003217732841352065,
+        "kappa_logged": 642.0,
+        "kappa_exact": 606,
+        "width_before": 146,
+        "width_after": 147,
+        "producers": [
+          "features.0"
+        ],
+        "affine": [
+          "features.1"
+        ],
+        "consumers": [
+          "features.3"
+        ]
+      },
+      "prune": {
+        "tap": 11,
+        "group": "conv5.2",
+        "unit_index": 246,
+        "saliency": 0.0003705275012180209,
+        "saliency_scale": 0.0023020829539746046,
+        "first_order_share": 0.2049343008616128,
+        "rho": 4.6240796358170586e-08,
+        "kappa_logged": 8013.0,
+        "kappa_exact": 7941,
+        "width_before": 461,
+        "width_after": 460,
+        "producers": [
+          "features.37"
+        ],
+        "affine": [
+          "features.38"
+        ],
+        "consumers": [
+          "features.40"
+        ]
+      },
+      "params": {
+        "before": 12558085,
+        "after": 12550750,
+        "budget_at_t": 12558270,
+        "exact_delta": -7335,
+        "projected_delta": -7371
+      },
+      "logged_surrogate_delta": -0.20620792091358456,
+      "tensors": {
+        "features.0.weight": {
+          "before": [
+            146,
+            3,
+            3,
+            3
+          ],
+          "after": [
+            147,
+            3,
+            3,
+            3
+          ]
+        },
+        "features.0.bias": {
+          "before": [
+            146
+          ],
+          "after": [
+            147
+          ]
+        },
+        "features.1.weight": {
+          "before": [
+            146
+          ],
+          "after": [
+            147
+          ]
+        },
+        "features.1.bias": {
+          "before": [
+            146
+          ],
+          "after": [
+            147
+          ]
+        },
+        "features.3.weight": {
+          "before": [
+            64,
+            146,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            147,
+            3,
+            3
+          ]
+        },
+        "features.37.weight": {
+          "before": [
+            461,
+            435,
+            3,
+            3
+          ],
+          "after": [
+            460,
+            435,
+            3,
+            3
+          ]
+        },
+        "features.37.bias": {
+          "before": [
+            461
+          ],
+          "after": [
+            460
+          ]
+        },
+        "features.38.weight": {
+          "before": [
+            461
+          ],
+          "after": [
+            460
+          ]
+        },
+        "features.38.bias": {
+          "before": [
+            461
+          ],
+          "after": [
+            460
+          ]
+        },
+        "features.40.weight": {
+          "before": [
+            447,
+            461,
+            3,
+            3
+          ],
+          "after": [
+            447,
+            460,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "step": 32500,
+      "epoch": 83.3333,
+      "regime": "optimality",
+      "grow": {
+        "tap": 0,
+        "group": "conv1.1",
+        "candidate": 2,
+        "u_norm": 0.14566032588481903,
+        "gamma": 0.0002268852428112446,
+        "kappa_logged": 642.0,
+        "kappa_exact": 606,
+        "width_before": 185,
+        "width_after": 186,
+        "producers": [
+          "features.0"
+        ],
+        "affine": [
+          "features.1"
+        ],
+        "consumers": [
+          "features.3"
+        ]
+      },
+      "prune": {
+        "tap": 10,
+        "group": "conv5.1",
+        "unit_index": 24,
+        "saliency": 0.0001966381969396025,
+        "saliency_scale": 0.001090817037038505,
+        "first_order_share": 0.25351662582131584,
+        "rho": 2.394814236263579e-08,
+        "kappa_logged": 8211.0,
+        "kappa_exact": 8139,
+        "width_before": 434,
+        "width_after": 433,
+        "producers": [
+          "features.34"
+        ],
+        "affine": [
+          "features.35"
+        ],
+        "consumers": [
+          "features.37"
+        ]
+      },
+      "params": {
+        "before": 12557698,
+        "after": 12550165,
+        "budget_at_t": 12558270,
+        "exact_delta": -7533,
+        "projected_delta": -7569
+      },
+      "logged_surrogate_delta": -0.14546368768787943,
+      "tensors": {
+        "features.0.weight": {
+          "before": [
+            185,
+            3,
+            3,
+            3
+          ],
+          "after": [
+            186,
+            3,
+            3,
+            3
+          ]
+        },
+        "features.0.bias": {
+          "before": [
+            185
+          ],
+          "after": [
+            186
+          ]
+        },
+        "features.1.weight": {
+          "before": [
+            185
+          ],
+          "after": [
+            186
+          ]
+        },
+        "features.1.bias": {
+          "before": [
+            185
+          ],
+          "after": [
+            186
+          ]
+        },
+        "features.3.weight": {
+          "before": [
+            64,
+            185,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            186,
+            3,
+            3
+          ]
+        },
+        "features.34.weight": {
+          "before": [
+            434,
+            445,
+            3,
+            3
+          ],
+          "after": [
+            433,
+            445,
+            3,
+            3
+          ]
+        },
+        "features.34.bias": {
+          "before": [
+            434
+          ],
+          "after": [
+            433
+          ]
+        },
+        "features.35.weight": {
+          "before": [
+            434
+          ],
+          "after": [
+            433
+          ]
+        },
+        "features.35.bias": {
+          "before": [
+            434
+          ],
+          "after": [
+            433
+          ]
+        },
+        "features.37.weight": {
+          "before": [
+            459,
+            434,
+            3,
+            3
+          ],
+          "after": [
+            459,
+            433,
+            3,
+            3
+          ]
+        }
+      }
+    },
+    {
+      "step": 36600,
+      "epoch": 93.8462,
+      "regime": "optimality",
+      "grow": {
+        "tap": 0,
+        "group": "conv1.1",
+        "candidate": 2,
+        "u_norm": 0.05172596499323845,
+        "gamma": 8.057003893027796e-05,
+        "kappa_logged": 642.0,
+        "kappa_exact": 606,
+        "width_before": 226,
+        "width_after": 227,
+        "producers": [
+          "features.0"
+        ],
+        "affine": [
+          "features.1"
+        ],
+        "consumers": [
+          "features.3"
+        ]
+      },
+      "prune": {
+        "tap": 10,
+        "group": "conv5.1",
+        "unit_index": 195,
+        "saliency": 8.048470772337168e-05,
+        "saliency_scale": 0.0005590000655502081,
+        "first_order_share": 0.2154745508246315,
+        "rho": 9.802059155202981e-09,
+        "kappa_logged": 8211.0,
+        "kappa_exact": 8139,
+        "width_before": 431,
+        "width_after": 430,
+        "producers": [
+          "features.34"
+        ],
+        "affine": [
+          "features.35"
+        ],
+        "consumers": [
+          "features.37"
+        ]
+      },
+      "params": {
+        "before": 12558127,
+        "after": 12550594,
+        "budget_at_t": 12558270,
+        "exact_delta": -7533,
+        "projected_delta": -7569
+      },
+      "logged_surrogate_delta": -0.05164548028551508,
+      "tensors": {
+        "features.0.weight": {
+          "before": [
+            226,
+            3,
+            3,
+            3
+          ],
+          "after": [
+            227,
+            3,
+            3,
+            3
+          ]
+        },
+        "features.0.bias": {
+          "before": [
+            226
+          ],
+          "after": [
+            227
+          ]
+        },
+        "features.1.weight": {
+          "before": [
+            226
+          ],
+          "after": [
+            227
+          ]
+        },
+        "features.1.bias": {
+          "before": [
+            226
+          ],
+          "after": [
+            227
+          ]
+        },
+        "features.3.weight": {
+          "before": [
+            64,
+            226,
+            3,
+            3
+          ],
+          "after": [
+            64,
+            227,
+            3,
+            3
+          ]
+        },
+        "features.34.weight": {
+          "before": [
+            431,
+            445,
+            3,
+            3
+          ],
+          "after": [
+            430,
+            445,
+            3,
+            3
+          ]
+        },
+        "features.34.bias": {
+          "before": [
+            431
+          ],
+          "after": [
+            430
+          ]
+        },
+        "features.35.weight": {
+          "before": [
+            431
+          ],
+          "after": [
+            430
+          ]
+        },
+        "features.35.bias": {
+          "before": [
+            431
+          ],
+          "after": [
+            430
+          ]
+        },
+        "features.37.weight": {
+          "before": [
+            459,
+            431,
+            3,
+            3
+          ],
+          "after": [
+            459,
+            430,
+            3,
+            3
+          ]
+        }
+      }
+    }
+  ]
+}

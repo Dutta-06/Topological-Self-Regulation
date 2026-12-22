@@ -5,6 +5,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
 import torch.nn as nn
 from data.imagenet100 import get_imagenet100_loaders
+from bench.checkpoints import require_complete
 from bench.models import build_model
 from bench.train_static_matched import resize_model_to_widths
 
@@ -64,6 +65,7 @@ def main():
     # 1. Arm 1: Standard Static Reference
     print("Evaluating Arm 1: Standard Static Reference Baseline...")
     ck1 = torch.load("results/reference/resnet18_imagenet100.pt", map_location="cpu", weights_only=False)
+    require_complete(ck1, "results/reference/resnet18_imagenet100.pt")
     m1 = build_model("resnet18", 100, cifar_stem=False).to(device)
     m1.load_state_dict(ck1["model_state_dict"])
     p1 = sum(p.numel() for p in m1.parameters() if p.requires_grad)

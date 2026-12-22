@@ -1,0 +1,22 @@
+{
+  "arm": "k8",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "setting": "--k 8",
+  "best_val_acc": 0.7754,
+  "final_val_acc": 0.7746,
+  "best_epoch": 94,
+  "params": 9536614,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 144,
+    "random": 113
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3894.183589220047,
+  "train_seconds": 3886.852262020111,
+  "checkpoint": "k8_s42.pt",
+  "gpu": "Tesla T4"
+}

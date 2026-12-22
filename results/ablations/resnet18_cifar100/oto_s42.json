@@ -1,0 +1,975 @@
+{
+  "arm": "oto",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "best_val_acc": 0.7767,
+  "final_val_acc": 0.7749,
+  "params": 9536015,
+  "baseline_params": 11220132,
+  "target_params": 9537112,
+  "final_widths": {
+    "4": 62,
+    "1": 58,
+    "3": 59,
+    "5": 119,
+    "9": 121,
+    "8": 121,
+    "10": 240,
+    "14": 244,
+    "13": 231,
+    "15": 490,
+    "19": 512,
+    "18": 389,
+    "20": 100
+  },
+  "removed_per_group": {
+    "4": 2,
+    "1": 6,
+    "3": 5,
+    "5": 9,
+    "9": 7,
+    "8": 7,
+    "10": 16,
+    "14": 12,
+    "13": 25,
+    "15": 22,
+    "19": 0,
+    "18": 123,
+    "20": 0
+  },
+  "budget_match": {
+    "k_star": 234,
+    "total_groups": 2368,
+    "planned_params": 9536015,
+    "target_params": 9537112
+  },
+  "train_seconds": 3305.813910961151,
+  "history": [
+    {
+      "epoch": 0,
+      "val_acc": 0.1476,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 35.14155411720276
+    },
+    {
+      "epoch": 1,
+      "val_acc": 0.2319,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.29620409011841
+    },
+    {
+      "epoch": 2,
+      "val_acc": 0.3027,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.11625790596008
+    },
+    {
+      "epoch": 3,
+      "val_acc": 0.3494,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.04330635070801
+    },
+    {
+      "epoch": 4,
+      "val_acc": 0.4175,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.527265310287476
+    },
+    {
+      "epoch": 5,
+      "val_acc": 0.4455,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.512819051742554
+    },
+    {
+      "epoch": 6,
+      "val_acc": 0.4838,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.532020807266235
+    },
+    {
+      "epoch": 7,
+      "val_acc": 0.4482,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.35158944129944
+    },
+    {
+      "epoch": 8,
+      "val_acc": 0.5173,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 31.927260398864746
+    },
+    {
+      "epoch": 9,
+      "val_acc": 0.5066,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.30802607536316
+    },
+    {
+      "epoch": 10,
+      "val_acc": 0.5283,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.053666830062866
+    },
+    {
+      "epoch": 11,
+      "val_acc": 0.5194,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.28748440742493
+    },
+    {
+      "epoch": 12,
+      "val_acc": 0.5136,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.148430585861206
+    },
+    {
+      "epoch": 13,
+      "val_acc": 0.5519,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.62304997444153
+    },
+    {
+      "epoch": 14,
+      "val_acc": 0.532,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.63272523880005
+    },
+    {
+      "epoch": 15,
+      "val_acc": 0.5615,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.503820180892944
+    },
+    {
+      "epoch": 16,
+      "val_acc": 0.5597,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.607346296310425
+    },
+    {
+      "epoch": 17,
+      "val_acc": 0.5885,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.78931379318237
+    },
+    {
+      "epoch": 18,
+      "val_acc": 0.5721,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 33.152512073516846
+    },
+    {
+      "epoch": 19,
+      "val_acc": 0.5544,
+      "params": 11220132,
+      "group_sparsity": 0.0,
+      "mean_norm_penalized": NaN,
+      "mean_norm_kept": NaN,
+      "seconds": 32.37188768386841
+    },
+    {
+      "epoch": 20,
+      "val_acc": 0.5851,
+      "params": 11216670,
+      "group_sparsity": 0.001266891835257411,
+      "mean_norm_penalized": 0.6120623727130075,
+      "mean_norm_kept": 1.0716800993585989,
+      "seconds": 47.93885397911072
+    },
+    {
+      "epoch": 21,
+      "val_acc": 0.5698,
+      "params": 11134248,
+      "group_sparsity": 0.011402026750147343,
+      "mean_norm_penalized": 0.30169932047526044,
+      "mean_norm_kept": 1.091102550045396,
+      "seconds": 43.397337675094604
+    },
+    {
+      "epoch": 22,
+      "val_acc": 0.5691,
+      "params": 10258668,
+      "group_sparsity": 0.06418918818235397,
+      "mean_norm_penalized": 0.055788700397198014,
+      "mean_norm_kept": 1.106661309454077,
+      "seconds": 43.64805197715759
+    },
+    {
+      "epoch": 23,
+      "val_acc": 0.5552,
+      "params": 9590701,
+      "group_sparsity": 0.0967060774564743,
+      "mean_norm_penalized": 0.0022270075785808074,
+      "mean_norm_kept": 1.1185390826353092,
+      "seconds": 42.25778031349182
+    },
+    {
+      "epoch": 24,
+      "val_acc": 0.5989,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1260278160145267,
+      "seconds": 38.34703326225281
+    },
+    {
+      "epoch": 25,
+      "val_acc": 0.5499,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.128853966838976,
+      "seconds": 32.69173264503479
+    },
+    {
+      "epoch": 26,
+      "val_acc": 0.5453,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1316139914772727,
+      "seconds": 32.60991811752319
+    },
+    {
+      "epoch": 27,
+      "val_acc": 0.5619,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1338124011539363,
+      "seconds": 32.5664176940918
+    },
+    {
+      "epoch": 28,
+      "val_acc": 0.5732,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1362002657860826,
+      "seconds": 32.80099368095398
+    },
+    {
+      "epoch": 29,
+      "val_acc": 0.5972,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1400458810479148,
+      "seconds": 32.987205266952515
+    },
+    {
+      "epoch": 30,
+      "val_acc": 0.5991,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1410295366682286,
+      "seconds": 33.405648946762085
+    },
+    {
+      "epoch": 31,
+      "val_acc": 0.6026,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1413623412971532,
+      "seconds": 33.973028898239136
+    },
+    {
+      "epoch": 32,
+      "val_acc": 0.6044,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.141996832349754,
+      "seconds": 33.55630111694336
+    },
+    {
+      "epoch": 33,
+      "val_acc": 0.5698,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1430636605260076,
+      "seconds": 32.87044167518616
+    },
+    {
+      "epoch": 34,
+      "val_acc": 0.5994,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1441151584099696,
+      "seconds": 32.7165310382843
+    },
+    {
+      "epoch": 35,
+      "val_acc": 0.6044,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1456871998008435,
+      "seconds": 33.073121309280396
+    },
+    {
+      "epoch": 36,
+      "val_acc": 0.5883,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1432951021775422,
+      "seconds": 33.3009991645813
+    },
+    {
+      "epoch": 37,
+      "val_acc": 0.6021,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1423700220024016,
+      "seconds": 32.44854283332825
+    },
+    {
+      "epoch": 38,
+      "val_acc": 0.5901,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1422995484199274,
+      "seconds": 33.00369882583618
+    },
+    {
+      "epoch": 39,
+      "val_acc": 0.5868,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1407968365598642,
+      "seconds": 32.84919023513794
+    },
+    {
+      "epoch": 40,
+      "val_acc": 0.5975,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.138427047944002,
+      "seconds": 32.80775856971741
+    },
+    {
+      "epoch": 41,
+      "val_acc": 0.6136,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.136825261209876,
+      "seconds": 33.05915665626526
+    },
+    {
+      "epoch": 42,
+      "val_acc": 0.6086,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1336650472996719,
+      "seconds": 32.910295248031616
+    },
+    {
+      "epoch": 43,
+      "val_acc": 0.6273,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1325576052893627,
+      "seconds": 33.0298707485199
+    },
+    {
+      "epoch": 44,
+      "val_acc": 0.6166,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1312433187382849,
+      "seconds": 33.250502824783325
+    },
+    {
+      "epoch": 45,
+      "val_acc": 0.6271,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1295175168038307,
+      "seconds": 33.30355954170227
+    },
+    {
+      "epoch": 46,
+      "val_acc": 0.6253,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1247918970024016,
+      "seconds": 32.68690800666809
+    },
+    {
+      "epoch": 47,
+      "val_acc": 0.5898,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1202398298383318,
+      "seconds": 32.91117215156555
+    },
+    {
+      "epoch": 48,
+      "val_acc": 0.6466,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1168083612787019,
+      "seconds": 32.22740387916565
+    },
+    {
+      "epoch": 49,
+      "val_acc": 0.6391,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1138679196930648,
+      "seconds": 32.05143475532532
+    },
+    {
+      "epoch": 50,
+      "val_acc": 0.6529,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1071873444089737,
+      "seconds": 32.06204652786255
+    },
+    {
+      "epoch": 51,
+      "val_acc": 0.6504,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.1031027367546276,
+      "seconds": 31.870310306549072
+    },
+    {
+      "epoch": 52,
+      "val_acc": 0.6508,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0982981773884137,
+      "seconds": 32.53402233123779
+    },
+    {
+      "epoch": 53,
+      "val_acc": 0.6376,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0907683725544752,
+      "seconds": 32.854350566864014
+    },
+    {
+      "epoch": 54,
+      "val_acc": 0.6541,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.086620498843135,
+      "seconds": 33.26399850845337
+    },
+    {
+      "epoch": 55,
+      "val_acc": 0.6658,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0779859977228796,
+      "seconds": 32.85364079475403
+    },
+    {
+      "epoch": 56,
+      "val_acc": 0.6638,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.069706038213156,
+      "seconds": 33.035248041152954
+    },
+    {
+      "epoch": 57,
+      "val_acc": 0.6667,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0637178429958412,
+      "seconds": 33.267130613327026
+    },
+    {
+      "epoch": 58,
+      "val_acc": 0.6761,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.053731988050609,
+      "seconds": 32.95877194404602
+    },
+    {
+      "epoch": 59,
+      "val_acc": 0.6765,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0434151589591143,
+      "seconds": 32.60923147201538
+    },
+    {
+      "epoch": 60,
+      "val_acc": 0.6747,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0328871379305296,
+      "seconds": 32.54369807243347
+    },
+    {
+      "epoch": 61,
+      "val_acc": 0.6745,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0217157022463683,
+      "seconds": 32.439175844192505
+    },
+    {
+      "epoch": 62,
+      "val_acc": 0.6804,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 1.0112746291442127,
+      "seconds": 32.46636509895325
+    },
+    {
+      "epoch": 63,
+      "val_acc": 0.6678,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9980389810435215,
+      "seconds": 32.65973615646362
+    },
+    {
+      "epoch": 64,
+      "val_acc": 0.6802,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9843426233379218,
+      "seconds": 33.18099403381348
+    },
+    {
+      "epoch": 65,
+      "val_acc": 0.7025,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9706450071754921,
+      "seconds": 32.610689878463745
+    },
+    {
+      "epoch": 66,
+      "val_acc": 0.69,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9561287076426312,
+      "seconds": 32.02615737915039
+    },
+    {
+      "epoch": 67,
+      "val_acc": 0.6984,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9426730012044576,
+      "seconds": 32.15531325340271
+    },
+    {
+      "epoch": 68,
+      "val_acc": 0.7024,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9278569601357486,
+      "seconds": 31.98142099380493
+    },
+    {
+      "epoch": 69,
+      "val_acc": 0.7028,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.9111833795835286,
+      "seconds": 32.254579305648804
+    },
+    {
+      "epoch": 70,
+      "val_acc": 0.7085,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.8931504940472704,
+      "seconds": 32.15347409248352
+    },
+    {
+      "epoch": 71,
+      "val_acc": 0.7252,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.8733616036126406,
+      "seconds": 31.84780979156494
+    },
+    {
+      "epoch": 72,
+      "val_acc": 0.7253,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.8537890533475867,
+      "seconds": 32.05490493774414
+    },
+    {
+      "epoch": 73,
+      "val_acc": 0.7328,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.8347855543799789,
+      "seconds": 32.04891872406006
+    },
+    {
+      "epoch": 74,
+      "val_acc": 0.7406,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.8157347488760837,
+      "seconds": 32.289875745773315
+    },
+    {
+      "epoch": 75,
+      "val_acc": 0.7472,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7978458994442654,
+      "seconds": 32.71963167190552
+    },
+    {
+      "epoch": 76,
+      "val_acc": 0.7536,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7811242115195934,
+      "seconds": 32.354976415634155
+    },
+    {
+      "epoch": 77,
+      "val_acc": 0.7541,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7654823367575563,
+      "seconds": 32.27293920516968
+    },
+    {
+      "epoch": 78,
+      "val_acc": 0.755,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7506966130579311,
+      "seconds": 32.686463832855225
+    },
+    {
+      "epoch": 79,
+      "val_acc": 0.7635,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7370540829831009,
+      "seconds": 32.4640588760376
+    },
+    {
+      "epoch": 80,
+      "val_acc": 0.7653,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7247693706251465,
+      "seconds": 31.972211599349976
+    },
+    {
+      "epoch": 81,
+      "val_acc": 0.7668,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7137292148693768,
+      "seconds": 31.901341676712036
+    },
+    {
+      "epoch": 82,
+      "val_acc": 0.7679,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.7038394602638823,
+      "seconds": 32.26081967353821
+    },
+    {
+      "epoch": 83,
+      "val_acc": 0.7708,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6951097740452202,
+      "seconds": 32.27806282043457
+    },
+    {
+      "epoch": 84,
+      "val_acc": 0.7711,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6874140245174848,
+      "seconds": 32.08761024475098
+    },
+    {
+      "epoch": 85,
+      "val_acc": 0.7725,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6807087949200445,
+      "seconds": 31.817609310150146
+    },
+    {
+      "epoch": 86,
+      "val_acc": 0.7723,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6749231540497599,
+      "seconds": 31.851746797561646
+    },
+    {
+      "epoch": 87,
+      "val_acc": 0.775,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.669980622052923,
+      "seconds": 31.885442972183228
+    },
+    {
+      "epoch": 88,
+      "val_acc": 0.776,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.66581055373931,
+      "seconds": 31.87028479576111
+    },
+    {
+      "epoch": 89,
+      "val_acc": 0.7764,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6623423039186973,
+      "seconds": 31.849199056625366
+    },
+    {
+      "epoch": 90,
+      "val_acc": 0.775,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6595090599739339,
+      "seconds": 31.874074697494507
+    },
+    {
+      "epoch": 91,
+      "val_acc": 0.7762,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6572429796413718,
+      "seconds": 32.0207097530365
+    },
+    {
+      "epoch": 92,
+      "val_acc": 0.7754,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6554827417518452,
+      "seconds": 32.13803791999817
+    },
+    {
+      "epoch": 93,
+      "val_acc": 0.7746,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6541576439125468,
+      "seconds": 31.961005210876465
+    },
+    {
+      "epoch": 94,
+      "val_acc": 0.7742,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6532081954369728,
+      "seconds": 31.626002073287964
+    },
+    {
+      "epoch": 95,
+      "val_acc": 0.7754,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6525714734836282,
+      "seconds": 32.08440065383911
+    },
+    {
+      "epoch": 96,
+      "val_acc": 0.775,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6521854132497656,
+      "seconds": 31.358359336853027
+    },
+    {
+      "epoch": 97,
+      "val_acc": 0.7767,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6519872635016402,
+      "seconds": 31.668917417526245
+    },
+    {
+      "epoch": 98,
+      "val_acc": 0.7759,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6519141013977565,
+      "seconds": 31.775583028793335
+    },
+    {
+      "epoch": 99,
+      "val_acc": 0.7749,
+      "params": 9536015,
+      "group_sparsity": 0.09881756454706192,
+      "mean_norm_penalized": 0.0,
+      "mean_norm_kept": 0.6519038621353679,
+      "seconds": 29.091262340545654
+    }
+  ],
+  "gpu": "Tesla T4",
+  "settings": {
+    "arch": "resnet18",
+    "dataset": "cifar100",
+    "seed": 42,
+    "epochs": 100,
+    "batch_size": 128,
+    "lr": 0.1,
+    "momentum": 0.9,
+    "weight_decay": 0.0005,
+    "budget_ratio": 0.85,
+    "start_pruning_epoch": 20.0,
+    "epsilon": 0.95,
+    "lmbda": 0.01,
+    "max_steps": null,
+    "stop_after_epochs": null,
+    "amp": true,
+    "oto_root": null,
+    "data_root": "/kaggle/working/data",
+    "num_workers": 2,
+    "device": "cuda"
+  },
+  "library": "only_train_once 2.0.16 (DHSPG)",
+  "complete": true
+}

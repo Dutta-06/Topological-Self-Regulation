@@ -1,0 +1,13 @@
+tap,label,role,depth_rank,reference_width,final_width,width_delta,width_ratio,kappa_reference,producers,affine,consumers
+4,stem + layer1 trunk,trunk,0,64,47,-17,0.7344,3617.0,conv1 | layer1.0.conv2 | layer1.1.conv2,bn1 | layer1.0.bn2 | layer1.1.bn2,layer1.0.conv1 | layer1.1.conv1 | layer2.0.conv1 | layer2.0.downsample.0
+1,layer1.0 inner,inner,1,64,62,-2,0.9688,1154.0,layer1.0.conv1,layer1.0.bn1,layer1.0.conv2
+3,layer1.1 inner,inner,2,64,165,101,2.5781,1154.0,layer1.1.conv1,layer1.1.bn1,layer1.1.conv2
+5,layer2.0 inner,inner,3,128,128,0,1.0,1730.0,layer2.0.conv1,layer2.0.bn1,layer2.0.conv2
+9,layer2 trunk,trunk,4,128,128,0,1.0,6086.0,layer2.0.conv2 | layer2.0.downsample.0 | layer2.1.conv2,layer2.0.bn2 | layer2.0.downsample.1 | layer2.1.bn2,layer2.1.conv1 | layer3.0.conv1 | layer3.0.downsample.0
+8,layer2.1 inner,inner,5,128,128,0,1.0,2306.0,layer2.1.conv1,layer2.1.bn1,layer2.1.conv2
+10,layer3.0 inner,inner,6,256,256,0,1.0,3458.0,layer3.0.conv1,layer3.0.bn1,layer3.0.conv2
+14,layer3 trunk,trunk,7,256,256,0,1.0,12166.0,layer3.0.conv2 | layer3.0.downsample.0 | layer3.1.conv2,layer3.0.bn2 | layer3.0.downsample.1 | layer3.1.bn2,layer3.1.conv1 | layer4.0.conv1 | layer4.0.downsample.0
+13,layer3.1 inner,inner,8,256,244,-12,0.9531,4610.0,layer3.1.conv1,layer3.1.bn1,layer3.1.conv2
+15,layer4.0 inner,inner,9,512,512,0,1.0,6914.0,layer4.0.conv1,layer4.0.bn1,layer4.0.conv2
+19,layer4 trunk,trunk,10,512,423,-89,0.8262,14186.0,layer4.0.conv2 | layer4.0.downsample.0 | layer4.1.conv2,layer4.0.bn2 | layer4.0.downsample.1 | layer4.1.bn2,layer4.1.conv1 | fc
+18,layer4.1 inner,inner,11,512,461,-51,0.9004,9218.0,layer4.1.conv1,layer4.1.bn1,layer4.1.conv2

@@ -1,0 +1,20 @@
+{
+  "arm": "nobank",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "online",
+  "growth": "off",
+  "exchange_order": "prune_first",
+  "best_val_acc": 0.7395,
+  "final_val_acc": 0.7382,
+  "best_epoch": 93,
+  "params": 12555508,
+  "baseline_params": 14774436,
+  "port_init_counts": {},
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 2743.7625346183777,
+  "train_seconds": 2731.696321249008,
+  "checkpoint": "nobank_s43.pt",
+  "gpu": "Tesla T4"
+}

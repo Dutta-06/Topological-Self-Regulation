@@ -7,6 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import torch
 import torch.nn as nn
 from data.tiny_imagenet import get_tiny_imagenet_loaders, GPUBatchTransform
+from bench.checkpoints import require_complete
 from bench.models import build_model
 from bench.train_static_matched import resize_model_to_widths
 
@@ -69,7 +70,11 @@ def main():
     # 1. Arm 1: Standard Static Reference
     print("Evaluating Arm 1: Standard Static Reference Baseline (MobileNetV2 Tiny-ImageNet)...")
     ck1 = torch.load("results/reference/mobilenetv2_tiny_imagenet.pt", map_location="cpu", weights_only=False)
-    m1 = build_model("mobilenet_v2", 200, cifar_stem=False).to(device)
+    require_complete(ck1, "results/reference/mobilenetv2_tiny_imagenet.pt")
+    stem1 = ck1.get("cifar_stem", ck1.get("args", {}).get("cifar_stem"))
+    if stem1 is None:
+        raise ValueError("Reference checkpoint does not record the stem configuration")
+    m1 = build_model("mobilenet_v2", 200, cifar_stem=stem1).to(device)
     m1.load_state_dict(ck1["model_state_dict"])
     p1 = sum(p.numel() for p in m1.parameters() if p.requires_grad)
     flops1 = count_flops(m1, input_size=(1, 3, 64, 64), device=device)
@@ -80,8 +85,13 @@ def main():
     print("Evaluating Arm 3: C2 Static Matched Control (MobileNetV2 Tiny-ImageNet)...")
     ck3 = torch.load("results/static_matched/mobilenetv2_tiny_imagenet_two_regime.pt", map_location="cpu", weights_only=False)
     ck2_raw = torch.load("results/tsrx/mobilenetv2_tiny_imagenet_two_regime.pt", map_location="cpu", weights_only=False)
+    stem2 = ck2_raw.get("cifar_stem", ck2_raw.get("args", {}).get("cifar_stem"))
+    if stem2 is None:
+        raise ValueError("TSR-X checkpoint does not record the stem configuration")
+    if stem1 != stem2:
+        raise ValueError(f"Reference and TSR-X checkpoints use different stems: {stem1} vs {stem2}")
     widths = ck2_raw["discovered_widths"]
-    m3 = build_model("mobilenet_v2", 200, cifar_stem=False)
+    m3 = build_model("mobilenet_v2", 200, cifar_stem=stem2)
     m3 = resize_model_to_widths(m3, widths, torch.zeros(2, 3, 64, 64)).to(device)
     m3.load_state_dict(ck3["model_state_dict"])
     p3 = sum(p.numel() for p in m3.parameters() if p.requires_grad)
@@ -92,7 +102,7 @@ def main():
     # 3. Arm 2: TSR-X Dynamic Plasticity
     print("Evaluating Arm 2: TSR-X Dynamic Plasticity (MobileNetV2 Tiny-ImageNet)...")
     ck2 = ck2_raw
-    m2 = build_model("mobilenet_v2", 200, cifar_stem=False)
+    m2 = build_model("mobilenet_v2", 200, cifar_stem=stem2)
     m2 = resize_model_to_widths(m2, widths, torch.zeros(2, 3, 64, 64)).to(device)
     sd2 = {}
     for k, v in ck2["model_state_dict"].items():
@@ -135,6 +145,7 @@ def main():
     summary_data = {
         "dataset": "tiny_imagenet",
         "arch": "mobilenet_v2",
+        "cifar_stem": stem1,
         "arm1": {"params": p1, "flops": flops1, "top1": top1_1, "top5": top5_1},
         "arm2": {"params": p2, "flops": flops2, "top1": top1_2, "top5": top5_2, "discovered_widths": widths},
         "arm3": {"params": p3, "flops": flops3, "top1": top1_3, "top5": top5_3},

@@ -1,0 +1,19 @@
+{
+  "arm": "nobank",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 43,
+  "kind": "c2",
+  "source_checkpoint": "/kaggle/working/c2/vgg16bn_cifar100/nobank_s43_widths.pt",
+  "best_val_acc": 0.7395,
+  "final_val_acc": 0.7371,
+  "best_epoch": 96,
+  "params": 12555508,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2377.0809650421143,
+  "train_seconds": 2365.400465488434,
+  "checkpoint": "nobank_c2_s43.pt",
+  "gpu": "Tesla T4"
+}

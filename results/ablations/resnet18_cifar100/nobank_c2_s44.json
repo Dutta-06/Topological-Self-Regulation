@@ -1,0 +1,19 @@
+{
+  "arm": "nobank",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 44,
+  "kind": "c2",
+  "source_checkpoint": "/kaggle/working/c2/resnet18_cifar100/nobank_s44_widths.pt",
+  "best_val_acc": 0.7719,
+  "final_val_acc": 0.771,
+  "best_epoch": 88,
+  "params": 9536033,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2639.4710607528687,
+  "train_seconds": 2632.5048322677612,
+  "checkpoint": "nobank_c2_s44.pt",
+  "gpu": "Tesla T4"
+}

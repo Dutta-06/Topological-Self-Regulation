@@ -1,0 +1,22 @@
+{
+  "arm": "K50",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "setting": "--update-interval 50",
+  "best_val_acc": 0.7758,
+  "final_val_acc": 0.7755,
+  "best_epoch": 95,
+  "params": 9537020,
+  "baseline_params": 11220132,
+  "port_init_counts": {
+    "grad": 244,
+    "random": 367
+  },
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3971.257732629776,
+  "train_seconds": 3962.144695043564,
+  "checkpoint": "K50_s42.pt",
+  "gpu": "NVIDIA A100-SXM4-80GB"
+}

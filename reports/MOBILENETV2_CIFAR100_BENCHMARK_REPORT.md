@@ -10,7 +10,7 @@
 | **Parameter Reduction** | 0.0% (Baseline) | -15.29% | -15.29% |
 | **Forward FLOPs** | 49.2 M | 43.6 M | 43.6 M |
 | **FLOP Reduction** | 0.0% (Baseline) | -11.34% | -11.34% |
-| **Top-1 Test Accuracy** | 63.27% | 66.83% | **68.23%** |
-| **Top-5 Test Accuracy** | 88.25% | 90.74% | **91.29%** |
-| **Dual Dominance Top-1 Δ**| — | — | **+4.96%** |
-| **Plasticity Benefit Δ** | — | — | **+1.40%** |
+| **Top-1 Test Accuracy** | 68.09% | 66.80% | **68.19%** |
+| **Top-5 Test Accuracy** | 90.76% | 90.73% | **91.27%** |
+| **Dual Dominance Top-1 Δ**| — | — | **+0.10%** |
+| **Plasticity Benefit Δ** | — | — | **+1.39%** |

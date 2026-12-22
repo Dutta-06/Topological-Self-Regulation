@@ -1,0 +1,19 @@
+{
+  "arm": "K200",
+  "arch": "resnet18",
+  "dataset": "cifar100",
+  "seed": 42,
+  "kind": "online",
+  "setting": "--update-interval 200",
+  "best_val_acc": 0.7758,
+  "final_val_acc": 0.7755,
+  "best_epoch": 98,
+  "params": 9536158,
+  "baseline_params": 11220132,
+  "port_init_counts": {},
+  "max_port_magnitude": 0.0,
+  "wall_seconds": 3754.819640159607,
+  "train_seconds": 3745.9461624622345,
+  "checkpoint": "K200_s42.pt",
+  "gpu": "NVIDIA A100-SXM4-80GB"
+}

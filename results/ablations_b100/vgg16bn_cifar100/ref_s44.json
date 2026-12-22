@@ -1,0 +1,18 @@
+{
+  "arm": "ref",
+  "arch": "vgg16_bn",
+  "dataset": "cifar100",
+  "seed": 44,
+  "kind": "ref",
+  "best_val_acc": 0.7341,
+  "final_val_acc": 0.7341,
+  "best_epoch": 99,
+  "params": 14774436,
+  "baseline_params": null,
+  "port_init_counts": null,
+  "max_port_magnitude": null,
+  "wall_seconds": 2314.8650205135345,
+  "train_seconds": 2305.505284547806,
+  "checkpoint": "ref_s44.pt",
+  "gpu": "Tesla T4"
+}
