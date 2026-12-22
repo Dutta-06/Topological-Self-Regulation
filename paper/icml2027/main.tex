@@ -1,0 +1,404 @@
+% ICML 2027 draft. Build from this folder:
+%   python ../../scripts/make_paper_tables.py      (writes tables/*.tex from the run summaries)
+%   pdflatex main && bibtex main && pdflatex main && pdflatex main
+%
+% Drop the official icml2027.sty (and its .bst) next to this file and it is used automatically;
+% without it a two-column stand-in with similar text area is used, so page counts are approximate.
+%
+% \pending{...} marks everything that waits for a run or a decision; it prints in red.
+% \growthhelpstrue / \growthhelpsfalse switches the title, abstract and contribution list between
+% the two outcomes of the growth experiments (the 5 January gate).
+\newif\ifofficialstyle
+\newif\ifgrowthhelps
+\growthhelpsfalse
+\IfFileExists{icml2027.sty}{\officialstyletrue}{\officialstylefalse}
+\ifofficialstyle
+  \documentclass{article}
+  \usepackage{icml2027}
+\else
+  \documentclass[10pt,twocolumn]{article}
+  \usepackage[letterpaper,textwidth=6.75in,textheight=9in,columnsep=0.25in,centering]{geometry}
+  \usepackage{natbib}
+\fi
+\usepackage[T1]{fontenc}
+\usepackage{times}
+\usepackage{amsmath,amssymb,amsthm,bm}
+\usepackage{microtype}
+\usepackage{booktabs,array}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,noabbrev,capitalize]{cleveref}
+
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\pending}[1]{\textcolor{red}{\ifx\relax#1\relax--\else[\emph{pending:} #1]\fi}}
+\newcommand{\method}{TSR}
+\newcommand{\Lcal}{\mathcal{L}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\inputtable}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}{\pending{run scripts/make\_paper\_tables.py}}}
+
+% Working title. Alternatives kept here until one is chosen:
+%   "Where Should the Channels Go? Budgeted Width Allocation with Measured Edits"
+%   "Does Growth Help Width Allocation? A Controlled Study"                    (if growth does not help)
+%   "Measured Width Reallocation During Training"
+\ifgrowthhelps
+  \newcommand{\papertitle}{Measured Width Reallocation During Training}
+\else
+  \newcommand{\papertitle}{Where Should the Channels Go? Budgeted Width Allocation with Measured Edits}
+\fi
+
+\begin{document}
+
+\ifofficialstyle
+\twocolumn[
+\icmltitle{\papertitle}
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Authors}{anon}
+\end{icmlauthorlist}
+\icmlaffiliation{anon}{Anonymous Institution}
+\icmlcorrespondingauthor{Anonymous}{anon@example.com}
+\icmlkeywords{structured pruning, network growth, width allocation, dynamic architectures}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+\else
+\title{\papertitle}
+\author{Anonymous Authors}
+\date{}
+\twocolumn[\maketitle]
+\fi
+
+\begin{abstract}
+Methods that change layer widths during training are usually judged at one mild parameter budget against the dense network. There, a method that places channels well cannot be told apart from a network that simply tolerates being thinned. We ask the question directly: under a cap on total parameters, does choosing where the channels go beat not choosing? We study \method{}, a controller that edits the channel count of every layer of a fixed architecture while it trains. A coupling engine makes each edit exact across residual connections, depthwise convolutions, normalisation state and optimizer moments, in both directions: units can be removed, and silent candidate units can be opened without changing the function the network computes. Edits are decided by measurement, not by comparing gradient norms: the loss change of a proposed edit is read on held-out batches, and the edit is accepted only if a confidence bound on a batch that played no part in choosing it clears a threshold, which gives every accepted edit a stated false-acceptance rate. We compare against uniform and random widths at parameter counts matched to within 0.03\%, and against five pruning methods, from 85\% down to 30\% of the dense count.
+\ifgrowthhelps
+\pending{headline if growth helps: where and by how much measured growth improves on removal alone; where the allocation beats uniform.}
+\else
+\pending{headline if growth does not help: at which budgets a chosen allocation beats a uniform one and by how much; that growth, even when measured, adds nothing to removal in the three regimes tested.}
+\fi
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+This paper is about changing the number of channels in each layer of a fixed architecture while the network trains, under a cap on its total parameter count. Every $K$ optimizer steps a controller removes channels where they matter least and, optionally, adds channels where they are measured to help; at the end the network is an ordinary dense one with new widths and no masks. We call the controller \method{} (training-time structural reallocation).
+
+Widths are normally fixed before training by convention, such as doubling the channel count at each downsampling stage. Structured pruning revises them afterwards, starting from a trained network \citep{li2016pruning,molchanov2017pruning,10204583}; a more recent line does so within a single training run \citep{chen2023otov2,chen2024hesso,lasby2024dynamic}, and growing methods add units instead of removing them \citep{evci2022gradmax,yuan2023accelerated}. A controller that can do both could, in principle, move capacity from where it is idle to where it is short.
+
+Whether that happens is rarely tested. The usual evidence is that a method reaches some fraction of the dense parameter count with little loss of accuracy. That observation has two explanations: the method placed the remaining channels well, or the network had slack and any reasonable thinning would have done. They are separated only by a network of the same size whose widths were not chosen, and by budgets tight enough that the choice matters. A result at one mild budget, with the dense network as the only reference, is open to exactly this objection.
+
+We therefore organise the paper around three questions.
+\textbf{(Q1)} At a matched parameter count, does a chosen width allocation beat a uniform one, and a random one?
+\textbf{(Q2)} Does the answer depend on the budget?
+\textbf{(Q3)} Does growth add anything to removal?
+
+Answering Q3 fairly depends on how growth is decided. The natural first rule, which we call the \emph{gradient-norm rule}, grows where a silent candidate's gradient is largest and exchanges a birth for a removal when that gradient norm exceeds the removal's score. It compares a loss change per unit of new weight with a loss change: two quantities in different units. It also opens every new unit at a fixed tiny step and lets a unit be removed at the update after its birth. Under that rule growth changes nothing (\cref{sec:growth}), but that says little about growth. The rule studied here measures instead: it opens a candidate on a held-out batch, reads the loss, includes in the same measurement the removals that pay for it, and confirms the chosen edit on a further batch before applying it.
+
+\paragraph{Contributions.}
+\begin{itemize}\setlength{\itemsep}{1pt}
+\item \textbf{Exact two-way edits} (\cref{sec:edits}). A coupling engine finds every tensor axis that must change together and applies growth or removal by index across weights, normalisation state and optimizer moments. Growth is function-preserving. The reported parameter count is read from the edited tensors.
+\item \textbf{Measured edits with a certificate} (\cref{sec:measured,sec:theory}). Each growth or exchange is selected on one held-out batch and accepted on another, by a one-sided test on per-sample loss changes. An accepted edit whose expected loss decrease is below the threshold has probability at most $1-\Phi(z)$ asymptotically, and at most $\alpha$ at any batch size with an empirical-Bernstein margin.
+\item \textbf{A controlled protocol} (\cref{sec:experiments}). Every method is compared at the same deployed count with a uniform-width and a random-width network; one-run accuracy is reported separately from the accuracy of the same widths retrained from scratch; budgets run from 85\% to 30\%; every configuration has three seeds.
+\item \textbf{Findings.} \ifgrowthhelps\pending{growth helps: state regime and size}\else\pending{Q1/Q2: at which budgets chosen widths beat uniform and random; Q3: measured growth against removal alone in three regimes}\fi{} At 85\% no method, ours included, separates from any other or from the dense network (\cref{sec:b85}).
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related}
+
+\textbf{Removal.} Sensitivity-based pruning scores existing units by a first-order estimate of the loss change \citep{mozer1988skeletonization,molchanov2017pruning}, refined by curvature when gradients are small \citep{lecun1989optimal,hassibi1992second}; magnitude and normalisation-scale criteria are cheaper proxies \citep{li2016pruning,liu2017learning,he2017channel}. DepGraph resolves which layers must be pruned together \citep{10204583}, and Isomorphic Pruning ranks each structure only against structurally identical ones \citep{fang2024isomorphic}. \citet{liu2018rethinking} showed that for structured pruning the widths, not the inherited weights, carry most of the value, which is why we retrain every exported width vector from scratch.
+
+\textbf{Removal within one training run.} OTOv2 trains once from scratch and drives whole groups to zero with a sparsity-inducing optimizer \citep{chen2023otov2}; HESSO replaces the penalty by progressive projection of the lowest-scoring groups \citep{chen2024hesso}. SRigL constrains dynamic sparse training \citep{evci2020rigging} to structures that can be condensed afterwards \citep{lasby2024dynamic}, and BilevelPruning learns a channel mask during training \citep{gao2024bilevelpruning}. These decide which existing channels survive. They are the closest relatives of \method{} without growth, and OTOv2 and HESSO are run here at matched counts.
+
+\textbf{Growth.} Cascade-Correlation trains candidate units before adding them \citep{fahlman1989cascade}; Net2Net enlarges a network without changing its function \citep{Chen2016}; GradMax initialises new units to maximise the gradient norm they will receive \citep{evci2022gradmax}, an objective we reuse to train dormant candidates. Firefly and splitting methods grow by local descent directions \citep{wu2019splitting,wu2020firefly}, and several schedules grow a small network to save training cost \citep{dai2019nest,yuan2021growing,yuan2023accelerated}. \citet{swiderski2025growing} grow and shrink during training with decisions made by tree search.
+
+\textbf{Width search.} MorphNet and AutoSlim redistribute channels within an architecture family through a resource regulariser or a slimmable supernetwork \citep{gordon2018morphnet,yu2020autoslim}. They spend a search budget separate from training; we hold the training budget fixed and ask what one run can decide.
+
+\textbf{What is different here.} Mechanically, edits go both ways under one parameter count and one acceptance rule, with optimizer state carried across. Methodologically, growth is accepted by a held-out measurement with an error rate, where prior growth rules rank by gradient statistics, and every result is paired with size-matched networks whose widths were not chosen.
+
+\section{Method}
+\label{sec:method}
+
+\begin{table}[t]
+\caption{Notation.}
+\label{tab:notation}
+\centering\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+$\ell$, $n_\ell$ & a coupling group and its width (number of units) \\
+$C(\bm n)$ & deployed parameter count at widths $\bm n$ \\
+$B$, $B(t)$ & parameter budget and its schedule over steps $t$ \\
+$\kappa_\ell$ & parameters one unit of group $\ell$ adds or frees \\
+$v_j$ & \emph{port} of unit $j$: all weights that read its output \\
+$u_c$ & gradient of the loss at a silent candidate's port \\
+$K$ & optimizer steps between structural updates \\
+$\tau$, $z$ & acceptance threshold and confidence multiplier \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Problem}
+The architecture, meaning its operators and connectivity, is fixed. What may change is the width $n_\ell$ of each \emph{coupling group} $\ell$: a set of tensor axes that index the same channels and so must be resized together, such as the output of a convolution, its normalisation layer, and the matching input axis of every layer that reads it. We seek
+\begin{equation}
+\min_{\bm n}\ \min_{\theta}\ \Lcal(\theta,\bm n)
+\quad\text{subject to}\quad C(\bm n)\le B,
+\label{eq:problem}
+\end{equation}
+where $\theta$ are the weights at widths $\bm n$ and $C$ counts the parameters of the network as it would be deployed. Widths stay above a floor of 8, and groups fixed by the task (the input and the classifier output) are not edited.
+
+\subsection{Coupling groups and exact edits}
+\label{sec:edits}
+The network is traced symbolically and channel axes are merged by union--find: a residual addition identifies the axes of its operands, a depthwise convolution ties its input and output, and a flatten records how many positions each channel expands to. Each group stores, for every tensor it touches, the axis and layout along which a unit lives. A group is editable if it has at least one producer and one consumer.
+
+\emph{Removal} deletes one index along every such axis: producer rows, normalisation weights and running statistics, consumer columns, and the corresponding entries of the optimizer's momentum buffers.
+
+\emph{Growth} needs a unit to add. Each editable group carries $k$ \emph{candidates}: extra units whose incoming weights exist but whose port is held at zero, so they compute features that nothing reads. Opening a candidate means writing a nonzero port, after which it is an ordinary unit and a fresh candidate takes its slot. Because the port starts at zero the network's function is unchanged until it is opened (\cref{lem:silent}); ports are reset to zero after every optimizer step so candidates stay silent. The construction requires that no normaliser pools statistics across the edited axis, which holds for BatchNorm and fails for LayerNorm over the feature axis; such groups are left fixed.
+
+The parameter count $C(\bm n)$ is always computed from real tensor extents with candidates excluded. $\kappa_\ell$, the change in $C$ from one unit of group $\ell$, depends on the current widths of its neighbours.
+
+\subsection{Removal under a budget schedule}
+\label{sec:removal}
+The budget is lowered linearly from the dense count $C_0$ to the target $B$ over the first half of training and then held:
+\begin{equation}
+B(t)=C_0+\min\{t/t_{\mathrm{end}},1\}\,(B-C_0),\quad t_{\mathrm{end}}=T/2 .
+\label{eq:schedule}
+\end{equation}
+Between updates each unit accumulates a removal score
+\begin{equation}
+s_j=\overline{\lvert\ip{u_j}{v_j}\rvert}+\tfrac12\,\overline{a_j^2}\,\norm{v_j}^2 ,
+\label{eq:score}
+\end{equation}
+where $u_j$ is the loss gradient at the unit's port, $a_j$ its activation and bars are averages over the last $K$ steps. The first term is the Taylor criterion \citep{molchanov2017pruning}; the second is a curvature proxy that keeps a unit with a vanishing gradient from looking free. Neither bounds the loss change of a removal, so $s_j$ is used only to rank.
+
+At an update with $C(\bm n)>B(t)$, groups are ordered by $\min_j s_j/\kappa_\ell$ and the lowest-scoring unit of each is removed, one per group, until the count is at or under $B(t)$ or a cap $m$ on removals per update is reached. These removals are forced by the schedule and carry no guarantee. With growth switched off and no candidates attached this is the \emph{removal-only} variant, a one-run pruning method comparable to OTOv2.
+
+\subsection{Measured growth and exchange}
+\label{sec:measured}
+When the network is within budget, growth is considered. \Cref{alg:update} gives the update; its parts are as follows.
+
+\textbf{Candidate features.} A dormant candidate receives no task gradient through its zero port, so its incoming weights would stay random. Before each update they are trained for a few normalised ascent steps on $\sum_c\norm{u_c}^2$, the GradMax objective \citep{evci2022gradmax}, keeping each row's norm.
+
+\textbf{Three batches.} The \emph{direction batch} $A$ supplies each candidate's port gradient $u_c$. Every loss is read on a different \emph{measurement batch} $M$, and the chosen edit is re-read on a third \emph{confirmation batch} $S$. The separation matters. Along $-u_c$ the loss on $A$ itself decreases for any candidate, so a gain measured on $A$ certifies nothing; and the best of several noisy measurements on $M$ overstates itself, so it is not trusted without $S$.
+
+\textbf{Gain of a birth.} For the best candidate of a group, with $u=\norm{u_c}$, the port is set to $-t\,u_c/u$ and the loss on $M$ is read at two trial steps $t_1$ and $2t_1$. With the unperturbed loss these determine a quadratic in $t$, whose minimiser, capped at the median port norm of the group's existing units, is tried as a third step. The opening step $t^\star$ is the best step measured, and the gain is $G_c=L_M(0)-L_M(t^\star)$. Up to eight groups are probed per update, half chosen by $u$ and half by $u/\kappa_\ell$.
+
+\textbf{Paying for it.} If the birth does not fit under $B(t)$, the cheapest removals by \cref{eq:score}, one per group and at most four, are chosen to free at least $\kappa_\ell$ parameters. The edit is then measured as a whole: the port is opened and the paying units are switched off in the same forward pass, and the \emph{net} change $L_M(0)-L_M(\text{edit})$ replaces $G_c$. This includes the interaction between the birth and the removals, which a difference of two separate scores does not.
+
+\textbf{Acceptance.} Proposals whose net change exceeds a threshold $\tau$ are ranked, and the best is re-measured on $S$ sample by sample. With $d_i$ the loss decrease of sample $i$, $\bar d$ their mean and $\mathrm{se}$ its standard error, the edit is applied if
+\begin{equation}
+\bar d - z\,\mathrm{se} > \tau .
+\label{eq:accept}
+\end{equation}
+The port is then opened at exactly the measured step and direction, growth before removal so that the measured gradients are still attached. A new unit cannot be removed for ten update intervals.
+
+\begin{algorithm}[t]
+\caption{One structural update of \method{} with measured growth (every $K$ steps).}
+\label{alg:update}
+\begin{algorithmic}[1]
+\Require batches $A$ (direction), $M$ (measurement), $S$ (confirmation); budget $B(t)$; threshold $\tau$; multiplier $z$
+\If{$C(\bm n)>B(t)$}
+  \State remove the lowest-score unit of up to $m$ groups, cheapest $s_j/\kappa_\ell$ first \Comment{forced}
+  \State \Return
+\EndIf
+\State train candidate features on $A$; compute port gradients $u_c$ on $A$
+\For{each probed group $\ell$ with best candidate $c$}
+  \State fit $L_M(t)$ along $-u_c/\norm{u_c}$; $t^\star\gets$ best measured step
+  \If{the birth does not fit under $B(t)$}
+     \State choose paying removals freeing $\ge\kappa_\ell$ parameters
+  \EndIf
+  \State $\mathrm{net}_\ell\gets L_M(0)-L_M(\text{port open at }t^\star,\ \text{payers off})$
+\EndFor
+\For{the two proposals with largest $\mathrm{net}_\ell>\tau$}
+  \State $d_i\gets$ per-sample loss decrease of the edit on $S$
+  \If{$\bar d - z\,\mathrm{se}(d)>\tau$}
+     \State open the port at $t^\star$; remove the payers; protect the new unit
+     \State \Return
+  \EndIf
+\EndFor
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Without a budget}
+\label{sec:free}
+The same measurements allow the budget to be dropped. A unit is added when its confirmed gain exceeds $\lambda\kappa_\ell+\tau$ and removed when the upper confidence bound of its measured harm is below $\lambda\kappa_\ell$, where $\lambda\ge 0$ is a price in loss per parameter. At $\lambda=0$ there is no size preference: the final size is whatever the tests leave. Here $M$ and $S$ must come from data the weights are not trained on, since on training data extra capacity nearly always lowers the loss; we reserve 5{,}000 training examples for this purpose. \pending{keep this subsection only if the budget-free runs produce a usable result}
+
+\section{What an Accepted Edit Guarantees}
+\label{sec:theory}
+
+Two statements cover the rule as it runs. Proofs are in \cref{app:proofs}.
+
+\begin{lemma}[Silent candidates]
+\label{lem:silent}
+Let a candidate with incoming weights $w$ and port $v$ be attached so that $f_{\theta,w,0}=f_\theta$. Then at $v=0$ the gradient with respect to $\theta$ equals that of the network without the candidate, the gradient with respect to $w$ is zero, and for any port direction $\nu$ with $\norm{\nu}=1$,
+$\Lcal(\theta,w,t\nu)=\Lcal(\theta)+t\,\ip{u_c}{\nu}+O(t^2)$ with $u_c=\nabla_v\Lcal\rvert_{v=0}$.
+The steepest first-order decrease is along $\nu=-u_c/\norm{u_c}$, at rate $\norm{u_c}$.
+\end{lemma}
+
+The lemma is why candidates can be carried through training at no cost in accuracy and why $u_c$ is the right direction to open a port. It does not say how far to open it or whether doing so helps on new data; the measurement supplies both.
+
+\begin{proposition}[Certificate of an accepted edit]
+\label{prop:certificate}
+Fix the weights $\theta$ and an edit $e$ at an update, and let $d(x,y)$ be the loss of the current network on $(x,y)$ minus the loss of the edited one, with $\Delta(e)=\E[d]$. Let $d_1,\dots,d_n$ be its values on a confirmation batch drawn i.i.d.\ and independently of $(\theta,e)$, with mean $\bar d$ and sample standard deviation $s$.
+\begin{enumerate}\setlength{\itemsep}{0pt}
+\item[(a)] If $\operatorname{Var}(d)<\infty$ and $\Delta(e)\le\tau$, the rule \eqref{eq:accept} with $\mathrm{se}=s/\sqrt n$ accepts $e$ with probability at most $1-\Phi(z)+o(1)$ as $n\to\infty$.
+\item[(b)] If $\lvert d\rvert\le b$, replace $z\,\mathrm{se}$ in \eqref{eq:accept} by
+$r_n(\alpha)=s\sqrt{2\ln(2/\alpha)/n}+14\,b\ln(2/\alpha)/(3(n-1))$.
+Then for every $n\ge2$ the probability that $e$ is accepted while $\Delta(e)\le\tau$ is at most $\alpha$.
+\end{enumerate}
+Consequently, if at most $q$ edits are tested per update, the expected number of accepted edits with $\Delta(e)\le\tau$ over $U$ updates is at most $q\alpha U$, with $\alpha=1-\Phi(z)$ in case (a).
+\end{proposition}
+
+With $z=2$ and $q=2$ as run here, case (a) allows at most $0.046$ such edits per update in expectation, about 18 over a 39{,}100-step run, and only if every proposal reaching confirmation were worthless.
+
+\begin{remark}[Scope]
+\label{rem:scope}
+The certificate concerns the loss at the current weights, immediately after the edit; it says nothing about later training. Independence holds exactly when $S$ is fresh data. With batch-statistics normalisation the per-sample losses within a batch are exchangeable but not independent, so the statement is exact for fixed normalisation statistics and approximate otherwise. Forced removals (\cref{sec:removal}) are outside it. The experiments use the normal-approximation rule (a); (b) is available by changing one margin.
+\end{remark}
+
+\section{Experiments}
+\label{sec:experiments}
+
+\subsection{Protocol}
+\textbf{Networks, data, recipe.} ResNet-18, VGG-16 with batch normalisation, and MobileNetV2 \citep{he2016deep,simonyan2014very,sandler2018mobilenetv2} on CIFAR-100 \citep{krizhevsky2009learning}: a residual, a plain and a depthwise design. Every network in every arm is trained for 100 epochs with SGD (Nesterov momentum 0.9, learning rate 0.1 with cosine decay, weight decay $5\times10^{-4}$, batch 128, mixed precision); OTOv2 and HESSO use their own optimizers at the same learning rate, schedule, momentum and weight decay. All results are final-epoch top-1 over seeds 42--44; no checkpoint is selected. \pending{one large-scale cell (ImageNet-1k) if compute allows}
+
+\textbf{One run and retrained.} A method that changes widths during training produces two things: a trained network and a width vector. We report the first as \emph{one run}, and separately train a fresh network at the exported widths under the same recipe (\emph{retrained}). The retrained number compares architectures and nothing else; the difference between the two is what training through the edits contributed.
+
+\textbf{Controls.} \emph{Uniform}: every editable group scaled by one factor. \emph{Random}: each group scaled by its own factor drawn from $U(0.5,1.5)$, then all by a common one. Both use the largest common factor that fits the target count, with single units added where rounding fell short; over the 54 control networks the shortfall from the target is at most 0.023\% and none exceeds it.
+
+\textbf{Baselines.} From a trained dense reference of the same seed: $\ell_1$ \citep{li2016pruning}, Taylor \citep{molchanov2017pruning} and Isomorphic Pruning \citep{fang2024isomorphic} with group-Taylor importance, each pruned to the target count on the same editable groups and floor, with the resulting widths retrained from scratch. In one run from scratch: OTOv2 \citep{chen2023otov2} and HESSO \citep{chen2024hesso}, through their public library. Both are configured by a fraction of groups, not a parameter count; we choose that fraction, in their own score order, as the smallest that reaches the target, and change nothing else. HESSO follows its authors' schedule (pruning from 10\% to 20\% of training in ten periods).
+
+\textbf{Budgets.} 85\%, 70\%, 50\% and 30\% of the dense count. The 85\% runs use a cap of $m=4$ forced removals per update; the tighter budgets use $m=32$ (one per group), because at $m=4$ MobileNetV2 cannot follow the schedule (\cref{sec:b85}).
+
+\subsection{At 85\% nothing separates}
+\label{sec:b85}
+
+\begin{table*}[t]
+\caption{CIFAR-100 at 85\% of the dense parameter count: final-epoch top-1 (\%), mean and standard deviation over three seeds (a superscript gives the number of seeds when it is not three). \emph{One run} is the network a method trains while changing widths; \emph{retrained} is a fresh network at the widths it exports.}
+\label{tab:b85}
+\centering\small
+\inputtable{budget85}
+\end{table*}
+
+\Cref{tab:b85} gives every arm at 85\%, a budget typical of how such methods are reported. On ResNet-18 the means of all arms run at this budget, including the growth variants of \cref{sec:growth}, lie between 76.98 and 77.63, on VGG-16 between 73.03 and 73.46, and in both the top of the range is the dense network, whose own standard deviation over seeds is 0.20 and 0.26. Removal-only \method{}, \method{} with gradient-norm growth and OTOv2 are within those spreads of one another, in one run and retrained. \pending{uniform and random rows: if they also fall in the range, 85\% cannot answer Q1 on these networks; state it.}
+
+MobileNetV2 is the one cell where a method ends above the dense network: the one-run \method{} network reaches 68.62 against 68.08, while the same widths retrained reach 67.59. We do not read this as a gain. In the archived run of this configuration the network stayed above its budget until step 30{,}100 of 39{,}100, with the cap $m=4$ binding in 290 of 300 over-budget updates, so the one-run network trained at more than its target size for most of the schedule. \pending{MobileNetV2 rerun with $m=32$: does the one-run advantage survive when the budget is met on time?}
+
+\subsection{Tighter budgets}
+\label{sec:frontier}
+
+\begin{table*}[t]
+\caption{Tighter budgets on CIFAR-100. Top row: a uniform-width network at each count. Middle block: each method's retrained widths minus that uniform network, paired by seed (mean, standard deviation, and seeds won out of those run). Bottom block: the one-run network minus its own retrained widths.}
+\label{tab:frontier}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\inputtable{frontier}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{../figures/frontier.pdf}{\includegraphics[width=\columnwidth]{../figures/frontier.pdf}}{\fbox{\parbox[c][1.6in][c]{0.9\columnwidth}{\centering\pending{scripts/plot\_budget\_sweep.py writes this figure}}}}
+\caption{Retrained widths minus uniform widths at the same count, paired by seed, as the budget tightens.}
+\label{fig:frontier}
+\end{figure}
+
+\Cref{tab:frontier} and \cref{fig:frontier} report every method against the uniform control from 70\% to 30\%.
+\pending{Q1: does any chosen allocation beat uniform, at which budget, by how much relative to the seed spread. Q2: how the margin moves with the budget. Random against uniform: whether non-uniformity alone helps or hurts. Ranking among TSR, OTOv2, HESSO, Isomorphic, Taylor and $\ell_1$. Bottom block: whether training through the edits beats retraining, and the share of training each one-run method spent above its budget.}
+
+\subsection{Does growth add to removal?}
+\label{sec:growth}
+
+\begin{table}[t]
+\caption{Growth against removal alone on ResNet-18 / CIFAR-100 in three regimes, with the same candidate bank in every column. \emph{vs} rows are same-seed differences of retrained accuracy (mean, standard deviation, seeds won).}
+\label{tab:growth}
+\centering
+\resizebox{\columnwidth}{!}{\inputtable{growth}}
+\end{table}
+
+Growth can only matter where capacity is in the wrong place or where there is nothing left to remove. \Cref{tab:growth} tests it in three regimes: the 85\% budget; a budget equal to the dense count, where no parameter has to be shed and every edit is an exchange; and a deliberately mis-allocated start: a network at the dense count whose first two stages are starved to 16 and 32 channels and whose last stage is widened to compensate, which removal alone cannot repair.
+
+\textbf{The gradient-norm rule.} Under this rule growth is inert. At 85\% the retrained difference to removal alone is $+0.01\pm0.59$ points (one seed of three ahead), and from the mis-allocated start $+0.15\pm0.43$ (one of three). The decision logs show why. In each of the three ResNet-18 runs every one of the 247 to 261 births landed in the same single group, because dividing a gradient norm by a unit's cost favours whichever group is cheapest; between 106 and 131 of them were opened in a random direction, because the removal half of an exchange was applied first and discarded the gradient the birth needed; and new units were eligible for removal at the next update.
+
+\textbf{The measured rule.} \pending{Three regimes, three seeds: retrained and one-run accuracy against removal alone. From the logs (scripts/eval\_growth\_logs.py): how many births were confirmed and refused; in how many groups they landed and at what cost rank; the share of a candidate's gradient that transfers to held-out data; how long new units survived.}
+
+\subsection{Forecasting}
+\label{sec:forecasting}
+The same controller runs unchanged on four forecasting backbones (a dilated TCN, PatchTST, iTransformer, TSMixer) on Weather, Electricity and Traffic at horizon 96, where budgets were swept down to each architecture's floor and a random-width control was run at every budget.
+\pending{This section is to be regenerated with the budget of each configuration chosen on validation error (analysis.paper\_tables --knee-on val); the earlier tables chose it on the test error they then reported. Report: retrained widths against the dense reference and against random widths at the chosen budget, with seeds.}
+
+\subsection{Cost}
+A candidate bank of $k=4$ adds about 2\% to the parameter count held in memory and 5--10\% to training compute. The removal-only variant attaches no candidates and has no such overhead. \pending{measured overhead of the measured rule: about 35 extra forward passes per update by count; report wall-clock against a dense run.}
+
+\section{Limitations}
+\label{sec:limitations}
+The certificate is local: it bounds the chance of accepting an edit that does not lower the loss now, not the effect on final accuracy. Under a budget, measurements use recent training batches, so a measured gain is a gain in training loss; only the budget-free variant measures on held-out data. Forced removals follow a ranking score without a guarantee, and all removal-only results rest on that score. Groups normalised across the edited axis cannot carry silent candidates, which leaves only the feed-forward widths of a transformer editable. Experiments are on CIFAR-100 with three convolutional backbones \pending{and one large-scale cell}; three seeds resolve differences of roughly half a point and no finer.
+
+\section{Conclusion}
+\label{sec:conclusion}
+\pending{Two or three sentences once Q1--Q3 are answered: what choosing widths buys over not choosing, at which budgets; whether growth adds to removal; what the protocol (matched uniform and random controls, one-run against retrained, a budget frontier) changes about how such methods should be evaluated.}
+
+\section*{Impact Statement}
+This work concerns where a fixed budget of channels sits inside an architecture a user has already chosen. Its practical effect is to make a given model smaller, as established pruning methods do, and we do not foresee consequences beyond those of the models it is applied to.
+
+\bibliographystyle{\ifofficialstyle icml2027\else plainnat\fi}
+\bibliography{../iclr2027_conference,extra}
+
+\appendix
+\onecolumn
+
+\section{Proofs}
+\label{app:proofs}
+
+\begin{proof}[Proof of \cref{lem:silent}]
+Since $f_{\theta,w,0}=f_\theta$ for every $w$, the map $(\theta,w)\mapsto\Lcal(\theta,w,0)$ equals $\Lcal(\theta)$ and does not depend on $w$; differentiating gives the first two claims. The expansion in $t$ is the first-order Taylor formula in $v$ at $v=0$, valid when $\Lcal$ is twice continuously differentiable in $v$ near zero, and $\min_{\norm{\nu}=1}\ip{u_c}{\nu}=-\norm{u_c}$ is attained at $\nu=-u_c/\norm{u_c}$ by Cauchy--Schwarz.
+\end{proof}
+
+\begin{proof}[Proof of \cref{prop:certificate}]
+Condition on $(\theta,e)$. By independence the $d_i$ are i.i.d.\ with mean $\Delta=\Delta(e)$.
+
+(a) Let $\sigma^2=\operatorname{Var}(d)$. If $\sigma=0$ then $d_i=\Delta$ almost surely, $s=0$, and the rule accepts only if $\Delta>\tau$. Otherwise $s\to\sigma$ almost surely, and by the central limit theorem and Slutsky's lemma $T_n=\sqrt n(\bar d-\Delta)/s$ converges in distribution to a standard normal. Acceptance means $\bar d-zs/\sqrt n>\tau$, that is $T_n>z+\sqrt n(\tau-\Delta)/s\ge z$ when $\Delta\le\tau$. Hence $\Pr(\text{accept})\le\Pr(T_n>z)\to1-\Phi(z)$.
+
+(b) Put $Z_i=(b-d_i)/(2b)\in[0,1]$. Theorem~4 of \citet{maurer2009empirical} states that with probability at least $1-\alpha$,
+$\E Z-\bar Z\le\sqrt{2V_n(Z)\ln(2/\alpha)/n}+7\ln(2/\alpha)/(3(n-1))$, with $V_n$ the unbiased sample variance. Since $\E Z-\bar Z=(\bar d-\Delta)/(2b)$ and $V_n(Z)=s^2/(4b^2)$, multiplying by $2b$ gives $\Delta\ge\bar d-r_n(\alpha)$ with probability at least $1-\alpha$. On that event, acceptance ($\bar d-r_n(\alpha)>\tau$) implies $\Delta>\tau$.
+
+For the last claim, each tested edit with $\Delta(e)\le\tau$ is accepted with probability at most $\alpha$ given the past; summing over at most $q$ tests in each of $U$ updates and taking expectations gives $q\alpha U$.
+\end{proof}
+
+\section{Settings}
+\label{app:settings}
+
+\begin{table}[h]
+\caption{Controller settings, identical in every experiment unless stated.}
+\centering\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Setting & Value & Where used \\
+\midrule
+Update interval $K$ & 100 steps & all \\
+Width floor & 8 units & all, and every baseline \\
+Budget ramp & linear over the first 50\% of training & budgeted runs \\
+Forced removals per update $m$ & 4 (85\% runs), 32 (70/50/30\%) & budgeted runs \\
+Candidates per group $k$ & 4 (0 for removal-only) & growth \\
+Candidate training & 2 ascent steps, relative step 0.3 & measured growth \\
+Groups probed per update & 8 & measured growth \\
+Trial step $t_1$ & 0.25 $\times$ median port norm of the group & measured growth \\
+Cap on the opening step & 1 $\times$ median port norm & measured growth \\
+Paying removals per birth & at most 4, one per group & measured growth \\
+Threshold $\tau$ & $10^{-4}$ & measured growth \\
+Confidence multiplier $z$ & 2 & measured growth \\
+Proposals confirmed per update $q$ & 2 & measured growth \\
+Protection of a new unit & 1{,}000 steps & measured growth \\
+Measurement and confirmation batches & the two training batches before the update & measured growth, budgeted \\
+ & two batches of 256 from 5{,}000 held-out training examples & budget-free \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\pending{Appendices to port from the earlier version once the main text is settled: the full coupling rules and their operator coverage; admissibility conditions (normalisation, reshapes); the removal expansion and why the curvature proxy is not a bound; per-seed tables; decision-log case study; compute accounting.}
+
+\end{document}

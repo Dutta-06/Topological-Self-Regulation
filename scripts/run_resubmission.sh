@@ -80,5 +80,6 @@ if has 5; then
   $PY scripts/eval_budget_sweep.py --metric final --markdown reports/BUDGET_SWEEP.md
   $PY scripts/eval_growth_logs.py --root results/ablations results/ablations_b100 --markdown reports/GROWTH_LOGS.md > /dev/null
   $PY scripts/plot_budget_sweep.py --metric final --also results/ablations:85 || true
+  $PY scripts/make_paper_tables.py > /dev/null     # the draft's tables (paper/icml2027/tables)
   echo "wrote reports/ABLATIONS_WITH_CONTROLS.md, BUDGET_SWEEP.md, GROWTH_LOGS.md and paper/figures/frontier.pdf"
 fi

@@ -267,3 +267,39 @@ def test_schedule_share_and_growth_log_tables(tmp_path, capsys, monkeypatch):
     assert "| resnet18_cifar100/calibrated_s42 | 1 | 100% | 2 of 2 | 100% | 100% |" in text   # grew the dearer group
     assert "| resnet18_cifar100/calibrated_s42 | 1 | 1 | 0.1 → 0.06 | 0.2 → 0.01 |" in text
     assert "released_s42" not in text
+
+
+def test_paper_tables_show_numbers_where_runs_exist_and_pending_elsewhere(tmp_path):
+    import scripts.make_paper_tables as mk
+    abl = tmp_path / "ablations" / "resnet18_cifar100"
+    abl.mkdir(parents=True)
+    vals = {("ref", "ref"): [0.77, 0.78, 0.79], ("nobank", "online"): [0.76, 0.77, 0.78],
+            ("off", "c2"): [0.70, 0.71, 0.72], ("released", "c2"): [0.71, 0.70, 0.74]}
+    for (arm, kind), accs in vals.items():
+        for seed, a in zip((42, 43, 44), accs):
+            (abl / f"{arm}_{kind}_s{seed}.json").write_text(json.dumps(
+                {"arm": arm, "kind": kind, "seed": seed, "final_val_acc": a, "best_val_acc": a + 0.05, "params": 9}))
+    (abl / "uniform_s42_spec.json").write_text(json.dumps({"arm": "uniform", "seed": 42}))       # not a result
+    sweep = tmp_path / "sweep" / "b50" / "resnet18_cifar100"
+    sweep.mkdir(parents=True)
+    for seed, (u, t) in zip((42, 43), ((0.70, 0.72), (0.71, 0.70))):
+        (sweep / f"uniform_c2_s{seed}.json").write_text(json.dumps({"arm": "uniform", "kind": "c2", "seed": seed, "final_val_acc": u}))
+        (sweep / f"nobank_c2_s{seed}.json").write_text(json.dumps({"arm": "nobank", "kind": "c2", "seed": seed, "final_val_acc": t}))
+    out = tmp_path / "tables"
+    acc, par = mk.load(tmp_path / "ablations")
+    mk.budget85(acc, par, out)
+    mk.frontier(tmp_path / "sweep", out)
+    mk.growth(tmp_path / "ablations", tmp_path / "none", out)
+
+    b85 = (out / "budget85.tex").read_text()
+    assert r"Dense reference & $78.00_{\pm 1.00}$ & --" in b85                # final-epoch value, not the best epoch
+    assert r"\method{}, removal only & $77.00_{\pm 1.00}$ & \pending{}" in b85
+    assert r"Uniform widths & -- & \pending{}" in b85
+    fr = (out / "frontier.tex").read_text()
+    row = next(l for l in fr.splitlines() if l.startswith(r"\method{}, removal only") and "pm" in l)
+    assert r"$+0.50_{\pm 2.12}$\,(1/2)" in row and row.count(r"\pending{}") == 5   # one budget of one cell has runs
+    assert r"$70.50_{\pm 0.71}$\,\textsuperscript{2}" in fr                    # seed count shown when not three
+    gr = (out / "growth.tex").read_text()
+    assert r"\emph{vs removal only} & -- & $+0.67_{\pm 1.53}$\,(2/3) & \pending{}" in gr
+    for text in (b85, fr, gr):
+        assert text.count("{") == text.count("}")

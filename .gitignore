@@ -51,3 +51,9 @@ results/logs/
 
 # Vendored copies of libraries that cannot share an environment (bench/train_hesso.py)
 third_party/
+
+# LaTeX build files of the ICML draft (the PDF is rebuilt from main.tex)
+paper/icml2027/*.aux
+paper/icml2027/*.bbl
+paper/icml2027/*.blg
+paper/icml2027/*.out
