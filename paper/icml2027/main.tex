@@ -35,6 +35,7 @@
 \usepackage[nameinlink,noabbrev,capitalize]{cleveref}
 
 \newtheorem{lemma}{Lemma}
+\newtheorem{theorem}{Theorem}
 \newtheorem{proposition}{Proposition}
 \theoremstyle{remark}
 \newtheorem{remark}{Remark}
@@ -163,7 +164,7 @@ where $\theta$ are the weights at widths $\bm n$ and $C$ counts the parameters o
 
 \subsection{Coupling groups and exact edits}
 \label{sec:edits}
-The network is traced symbolically and channel axes are merged by union--find: a residual addition identifies the axes of its operands, a depthwise convolution ties its input and output, and a flatten records how many positions each channel expands to. Each group stores, for every tensor it touches, the axis and layout along which a unit lives. A group is editable if it has at least one producer and one consumer.
+The network is traced symbolically and channel axes are merged by union--find: a residual addition identifies the axes of its operands, a depthwise convolution ties its input and output, and a flatten records how many positions each channel expands to. Each group stores, for every tensor it touches, the axis and layout along which a unit lives. A group is editable if it has at least one producer and one consumer (\cref{app:coupling,app:admissible}).
 
 \emph{Removal} deletes one index along every such axis: producer rows, normalisation weights and running statistics, consumer columns, and the corresponding entries of the optimizer's momentum buffers.
 
@@ -183,13 +184,13 @@ Between updates each unit accumulates a removal score
 s_j=\overline{\lvert\ip{u_j}{v_j}\rvert}+\tfrac12\,\overline{a_j^2}\,\norm{v_j}^2 ,
 \label{eq:score}
 \end{equation}
-where $u_j$ is the loss gradient at the unit's port, $a_j$ its activation and bars are averages over the last $K$ steps. The first term is the Taylor criterion \citep{molchanov2017pruning}; the second is a curvature proxy that keeps a unit with a vanishing gradient from looking free. Neither bounds the loss change of a removal, so $s_j$ is used only to rank.
+where $u_j$ is the loss gradient at the unit's port, $a_j$ its activation and bars are averages over the last $K$ steps. The first term is the Taylor criterion \citep{molchanov2017pruning}; the second is a curvature proxy that keeps a unit with a vanishing gradient from looking free. Neither bounds the loss change of a removal (\cref{app:removal}), so $s_j$ is used only to rank.
 
 At an update with $C(\bm n)>B(t)$, groups are ordered by $\min_j s_j/\kappa_\ell$ and the lowest-scoring unit of each is removed, one per group, until the count is at or under $B(t)$ or a cap $m$ on removals per update is reached. These removals are forced by the schedule and carry no guarantee. With growth switched off and no candidates attached this is the \emph{removal-only} variant, a one-run pruning method comparable to OTOv2.
 
 \subsection{Measured growth and exchange}
 \label{sec:measured}
-When the network is within budget, growth is considered (\cref{fig:method}c). \Cref{alg:update} gives the update; its parts are as follows.
+When the network is within budget, growth is considered (\cref{fig:method}c). \Cref{alg:update} gives the update and \cref{app:measured} its details; its parts are as follows.
 
 \textbf{Candidate features.} A dormant candidate receives no task gradient through its zero port, so its incoming weights would stay random. Before each update they are trained for a few normalised ascent steps on $\sum_c\norm{u_c}^2$, the GradMax objective \citep{evci2022gradmax}, keeping each row's norm.
 
@@ -280,7 +281,7 @@ The certificate concerns the loss at the current weights, immediately after the 
 
 \textbf{Controls.} \emph{Uniform}: every editable group scaled by one factor. \emph{Random}: each group scaled by its own factor drawn from $U(0.5,1.5)$, then all by a common one. Both use the largest common factor that fits the target count, with single units added where rounding fell short; over the 54 control networks the shortfall from the target is at most 0.023\% and none exceeds it.
 
-\textbf{Baselines.} From a trained dense reference of the same seed: $\ell_1$ \citep{li2016pruning}, Taylor \citep{molchanov2017pruning} and Isomorphic Pruning \citep{fang2024isomorphic} with group-Taylor importance, each pruned to the target count on the same editable groups and floor, with the resulting widths retrained from scratch. In one run from scratch: OTOv2 \citep{chen2023otov2} and HESSO \citep{chen2024hesso}, through their public library. Both are configured by a fraction of groups, not a parameter count; we choose that fraction, in their own score order, as the smallest that reaches the target, and change nothing else. HESSO follows its authors' schedule (pruning from 10\% to 20\% of training in ten periods).
+\textbf{Baselines.} From a trained dense reference of the same seed: $\ell_1$ \citep{li2016pruning}, Taylor \citep{molchanov2017pruning} and Isomorphic Pruning \citep{fang2024isomorphic} with group-Taylor importance, each pruned to the target count on the same editable groups and floor, with the resulting widths retrained from scratch. In one run from scratch: OTOv2 \citep{chen2023otov2} and HESSO \citep{chen2024hesso}, through their public library. Both are configured by a fraction of groups, not a parameter count; we choose that fraction, in their own score order, as the smallest that reaches the target, and change nothing else. HESSO follows its authors' schedule (pruning from 10\% to 20\% of training in ten periods). \Cref{app:matching} gives the matching for every method.
 
 \textbf{Budgets.} 85\%, 70\%, 50\% and 30\% of the dense count. The 85\% runs use a cap of $m=4$ forced removals per update; the tighter budgets use $m=32$ (one per group), because at $m=4$ MobileNetV2 cannot follow the schedule (\cref{sec:b85}).
 
@@ -407,6 +408,106 @@ Measurement and confirmation batches & 256 examples each, from 5{,}000 held-out 
 \end{tabular}
 \end{table}
 
-\pending{Appendices to port from the earlier version once the main text is settled: the full coupling rules and their operator coverage; admissibility conditions (normalisation, reshapes); the removal expansion and why the curvature proxy is not a bound; per-seed tables; decision-log case study; compute accounting.}
+\section{Coupling Groups and Exact Edits}
+\label{app:coupling}
+
+A coupling group $G$ carries an abstract index set $I_G$, one index per unit. Every place that index occurs in a tensor is described by a map
+\begin{equation}
+\rho_b:I_G\times\{1,\ldots,m_b\}\longrightarrow\text{positions along one tensor axis},
+\end{equation}
+where the multiplicity $m_b$ records repeated coordinates, such as the block of spatial positions that one convolutional channel occupies after a flatten. A residual addition identifies the index sets of its operands. A concatenation keeps its inputs as separate blocks with offsets. A depthwise convolution with multiplier one pairs input channel $i$ with filter $i$, so a removal deletes the pair and lowers the group count with it.
+
+\begin{proposition}[Consistency of a group edit]
+\label{prop:edit}
+Suppose every dependency imposed by the network's operators is encoded in the index maps of $G$. Restricting or extending $I_G$ through all of its maps yields tensors whose shapes satisfy every operator. If, in addition, the removed coordinates contribute nothing to retained computations, or the added ones are silent in the sense of \cref{lem:silent}, and no normaliser pools statistics across the edited axis, the edit leaves the function unchanged.
+\end{proposition}
+\begin{proof}
+For a removal, choose the retained subset $J\subset I_G$ and restrict each occurrence to $\rho_b(J\times\{1,\ldots,m_b\})$. Two axes that an operator requires to agree keep the same abstract indices even when their physical layouts differ, so residual operands stay aligned, a flattened channel keeps all of its positions, and each block of a concatenation receives the offset set by the retained blocks before it. Extension is the same argument in reverse. For the function, proceed by induction through the graph: retained parameters and state agree by their index maps, the removed contributions are null or the added ones blocked by assumption, and no retained statistic changes, so every retained operator output equals its previous value.
+\end{proof}
+
+The assumption that all dependencies are encoded is essential: a successful trace on one input does not establish it for an operator the tracer has no rule for.
+
+\subsection{Parameter accounting}
+With $d_{T,a}(\bm n)$ the deployed extent of axis $a$ of tensor $T$, the count is
+\begin{equation}
+C(\bm n)=\sum_T\prod_a d_{T,a}(\bm n),
+\end{equation}
+each shared tensor counted once and candidates excluded. The cost of an edit is a finite difference of $C$, not a sum of per-group marginals. For a matrix with $ab$ entries whose two axes belong to different groups, growing one and shrinking the other changes the count by $(a+1)(b-1)-ab=b-a-1$, whereas the two marginals give $b-a$. Likewise, stripping $k$ candidates from both axes by subtracting each axis's block gives $(a+k)(b+k)-k(a+k)-k(b+k)=ab-k^2$, short of the true $ab$ by the candidate-by-candidate corner. Every reported count is therefore read from real tensor extents. The per-unit cost $\kappa_\ell$ used to rank and to choose paying removals is a pre-edit marginal and can be off by such cross terms; the budget is always checked against the exact count.
+
+\subsection{Optimizer state}
+Let $P$ keep selected entries of a parameter. A momentum update $m^+=\mu m+g$ satisfies $Pm^+=\mu Pm+Pg$, so restricting a parameter and its momentum together preserves the accumulated state of every surviving coordinate. Entries created by growth start with zero momentum. Candidate ports receive a nonzero gradient at every step, so they are set back to zero after each optimizer step and before the next forward pass; this keeps candidates silent whatever the optimizer did.
+
+\section{Which Groups Can Be Edited}
+\label{app:admissible}
+
+\textbf{Eligibility.} A group needs a producer and a consumer. A group without a producer is the input; one without a consumer is an output whose width the task fixes, such as the classifier.
+
+\textbf{Normalisation.} A zero port blocks a candidate's effect through weights, not through pooled statistics. If $n$ retained values have mean $\mu$ and variance $\sigma^2$ and a value $a$ is appended, with $q=a-\mu$,
+\begin{equation}
+\mu'=\mu+\frac{q}{n+1},\qquad
+\sigma'^2=\frac{n}{n+1}\sigma^2+\frac{n}{(n+1)^2}q^2 ,
+\end{equation}
+so every retained normalised value moves, by an amount of order $1/n$ when activations are bounded. Layer normalisation over the edited feature axis and group normalisation therefore break silence, and such groups are not edited. Batch and instance normalisation compute one statistic per channel and are unaffected.
+
+\textbf{Reshapes.} A width may carry meaning for a fixed reshape. A multi-head attention projection of width $h\,d_{\mathrm{head}}$ is viewed as $h$ heads; removing one coordinate leaves a tensor that view cannot accept, even if neighbouring layers were sliced consistently.
+
+\textbf{Coverage.} The implementation has rules for convolution, linear layers, residual addition, per-channel normalisation, depthwise convolution and flatten, which is everything the convolutional backbones here use. It has no rule for general grouped convolution, recurrent state or the internal arithmetic of attention; in the transformer forecasters only the feed-forward widths are edited, and each group is first probed by removing one index from a fresh copy of the model and running a forward pass.
+
+\section{Removal: the Exact Expansion and the Limits of the Score}
+\label{app:removal}
+
+\begin{theorem}[Removal with integral remainder]
+\label{thm:removal}
+Let $F_j(v)$ be the loss with the port of unit $j$ set to $v$, $v_j$ its current value and $u_j=\nabla F_j(v_j)$. If $F_j$ is twice differentiable on the segment from $v_j$ to $0$,
+\begin{equation}
+F_j(0)-F_j(v_j)=-u_j^\top v_j+\int_0^1(1-s)\,v_j^\top\nabla^2F_j\bigl((1-s)v_j\bigr)\,v_j\,ds .
+\end{equation}
+If the operator norm of $\nabla^2F_j$ is at most $\beta_j$ on that segment, then $\lvert F_j(0)-F_j(v_j)\rvert\le\lvert u_j^\top v_j\rvert+\tfrac12\beta_j\norm{v_j}^2$.
+\end{theorem}
+\begin{proof}
+Apply Taylor's formula with integral remainder to $\varphi(s)=F_j((1-s)v_j)$ on $[0,1]$: $\varphi'(0)=-u_j^\top v_j$ and $\varphi''(s)=v_j^\top\nabla^2F_j((1-s)v_j)v_j$. The bound follows from $\lvert\varphi''\rvert\le\beta_j\norm{v_j}^2$ and $\int_0^1(1-s)\,ds=\tfrac12$.
+\end{proof}
+
+The first term is the Taylor criterion: it is the derivative of the loss with respect to a gate multiplying the unit's output. At a stationary point it vanishes whether or not the unit matters, which is why a second term is needed. The score of \cref{eq:score} uses the unit's mean squared activation in place of $\beta_j$, and that is not a valid bound when one weight is used at several positions. Take a port $v=1$ feeding two positions with activations $a=(1,1)$ and loss $\tfrac12\norm{av-(1,1)}^2=(v-1)^2$. The port gradient is zero and the true cost of removal is $1$. The port curvature is $a^\top a=2$, giving the correct bound $\tfrac12\cdot2\cdot1=1$, while the mean squared activation is $1$ and gives $\tfrac12$. The score underestimates by the number of positions.
+
+For this reason \cref{eq:score} only ranks units. Where a guarantee is claimed, in the measured variants, removal enters through the measured net change of the whole edit and not through the score. Forced removals rely on the ranking alone.
+
+\section{Matching Parameter Counts Across Methods}
+\label{app:matching}
+
+All methods edit the same groups with the same width floor, and all counts are computed the same way, by rebuilding the network at the final widths.
+
+\textbf{\method{}.} The schedule ends at $\lfloor b\,C_0\rfloor$ for budget fraction $b$; the run ends at or just under it, by less than one unit's cost.
+
+\textbf{Uniform and random.} The largest common scale whose rebuilt network fits the target is found by bisection, then single units are added, to the groups that rounding short-changed most, while the count still fits.
+
+\textbf{$\ell_1$, Taylor, Isomorphic.} The dense reference of the same seed is pruned until its count is at or under the target, the last removal trimmed so the shortfall is under one unit's cost, and the resulting widths are trained from scratch. Isomorphic Pruning uses its library implementation with group-Taylor importance, gradients recomputed before each pruning step.
+
+\textbf{OTOv2.} Its optimizer penalises a fixed fraction of groups chosen at one partition step by its own score. We set that fraction at that moment to the smallest one whose removal, in its score order, brings the exactly counted network to the target.
+
+\textbf{HESSO.} It selects groups in ten periods. At each period we take, in its score order, the smallest number of groups that brings the count to that period's share of the way from the dense count to the target, the last period landing on the target.
+
+In both cases the scores, their order and the optimizer are the authors'; only the number of groups taken is ours.
+
+\section{Details of the Measured Rule}
+\label{app:measured}
+
+\textbf{Measurement passes.} Every loss used to decide an edit is computed with dropout switched off and normalisation in batch-statistics mode, as in the training step the edit is decided for. Running statistics are restored afterwards, so a batch that is measured many times is counted once, and per-sample losses are averaged in double precision because one unit's effect is often below single-precision resolution of a batch mean.
+
+\textbf{Candidate training.} With $u_c$ the port gradient of candidate $c$, each incoming row takes $s$ steps of size $\eta_c\norm{w}$ along its normalised gradient of $\sum_c\norm{u_c}^2$ and is rescaled to its previous norm. Entries of a row that are themselves another group's candidate port are left at zero.
+
+\textbf{Step fit.} With $L_0,L_1,L_2$ the losses on $M$ at steps $0,t_1,2t_1$ along $-u_c/\norm{u_c}$, the quadratic through them has slope and curvature
+\begin{equation}
+g=\frac{4L_1-L_2-3L_0}{2t_1},\qquad h=\frac{L_2-2L_1+L_0}{t_1^2}.
+\end{equation}
+If $g\ge0$ the candidate has no first-order gain on held-out data. Otherwise the model's minimiser $-g/h$ (or the cap when $h\le0$), limited to the cap, is measured as a third step, and $t^\star$ is the best of the measured steps. The ratio $-g/\norm{u_c}$, the share of the direction batch's gradient that survives on held-out data, is logged for every probe.
+
+\textbf{Paying removals.} Groups are ordered by their lowest score per parameter; one unit per group is taken, up to four, until the freed parameters cover the birth. Paid exchanges are measured for at most three growth sites per update.
+
+\textbf{Application.} The port is written as $-t^\star u_c/\norm{u_c}$, with the norm taken over the whole port and not per consumer, so the applied edit is the measured one; in tests the loss after application equals the measured value to within $10^{-5}$ relative. Growth is applied before the paying removals.
+
+\textbf{Without a budget.} The lowest-scoring unit of up to eight groups is measured individually on $M$; those whose upper bound of harm is below $\lambda\kappa_\ell$ are then switched off together on $S$ and removed only if the joint upper bound is below the summed threshold. Growth and removal are decided on the unedited network and may both be applied in one update; their interaction in that case is not measured.
+
+\pending{Still to add: per-seed tables; a decision-log case study; compute accounting for every arm.}
 
 \end{document}
