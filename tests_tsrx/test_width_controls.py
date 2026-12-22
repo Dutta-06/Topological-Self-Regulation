@@ -220,3 +220,41 @@ def test_control_target_may_exceed_the_dense_count():
     widths, params = uniform_widths(_small, X, int(dense * 1.2))
     base = editable_widths(_small, X)
     assert dense < params <= int(dense * 1.2) and all(widths[t] >= base[t] for t in base)
+
+
+def test_schedule_share_and_growth_log_tables(tmp_path, capsys, monkeypatch):
+    import scripts.eval_budget_sweep as ev
+    import scripts.eval_growth_logs as gl
+    log = tmp_path / "nobank_s42_decisions.jsonl"
+    rows = [{"step": s, "budget_at_t": 100, "deployed_after": 120 if s <= 300 else 99} for s in (100, 200, 300, 400)]
+    log.write_text("\n".join(json.dumps(r) for r in rows))
+    assert ev.over_budget_share(log) == 0.75                       # above budget until step 300 of 400
+
+    d = tmp_path / "res" / "resnet18_cifar100"
+    d.mkdir(parents=True)
+    probe = {"tap": 5, "cand_idx": 0, "kappa": 10.0, "u": 1.0, "slope": -0.5, "h": 1.0, "transfer": 0.5,
+             "t_star": 0.5, "predicted_gain": 0.125, "gain": 0.1, "model_predicted": 0.125, "model_measured": 0.1}
+    cheap = dict(probe, tap=3, kappa=2.0, transfer=-0.2, gain=-0.01, model_measured=None)
+    site = {"kappa": 10.0, "net": 0.1, "n_payers": 2, "probes": [probe, cheap],
+            "confirm": {"net": 0.06, "se": 0.01, "lower": 0.04}, "rejected": []}
+    lines = [
+        {"step": 100, "regime": "optimality", "action": "exchange", "reason": "calibrated_accepted",
+         "growth_mode": "calibrated", "deployed_before": 1000, "deployed_after": 1000, "grow_tap": 5,
+         "grow_step": 0.5, "prune_tap": 7, "applied": {"port_init": {"a": "grad"}},
+         "details": {"grow": site, "prune": {}}},
+        {"step": 200, "regime": "optimality", "action": "none", "reason": "growth_not_confirmed;not_relatively_dead",
+         "growth_mode": "calibrated", "deployed_before": 1000, "deployed_after": 1000,
+         "details": {"probes": [probe], "rejected": [{"tap": 5, "selection_net": 0.2, "net": 0.01, "se": 0.02,
+                                                     "lower": -0.03}]}},
+    ]
+    (d / "calibrated_s42_decisions.jsonl").write_text("\n".join(json.dumps(r) for r in lines))
+    (d / "calibrated_s42.json").write_text(json.dumps({"newborn_stats": {"births": 1, "born_removed": 0,
+                                                                         "median_lifetime_of_removed": None}}))
+    (d / "released_s42_decisions.jsonl").write_text(json.dumps(dict(lines[1], growth_mode="grad")))  # not a measured run
+    monkeypatch.setattr(sys, "argv", ["x", "--root", str(tmp_path / "res")])
+    gl.main()
+    text = capsys.readouterr().out
+    assert "| resnet18_cifar100/calibrated_s42 | calibrated | 2 | 1 | 1 (0 / 1) | 1,000 → 1,000 (+0.0%) | 0 of 1 |" in text
+    assert "| resnet18_cifar100/calibrated_s42 | 1 | 100% | 2 of 2 | 100% | 100% |" in text   # grew the dearer group
+    assert "| resnet18_cifar100/calibrated_s42 | 1 | 1 | 0.1 → 0.06 | 0.2 → 0.01 |" in text
+    assert "released_s42" not in text

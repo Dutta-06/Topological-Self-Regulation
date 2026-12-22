@@ -344,7 +344,8 @@ def evaluate_calibrated_update(
         measure_on = batch if eval_batch is None else eval_batch
         growth.sort(key=lambda g: -g["gain"])
         probes = [{k: g[k] for k in ("tap", "cand_idx", "kappa", "u", "slope", "h", "transfer", "t_star",
-                                     "predicted_gain", "gain")} for g in growth]
+                                     "predicted_gain", "gain", "model_predicted", "model_measured")}
+                  for g in growth]
 
         proposals: List[Tuple[float, dict, List[dict]]] = []   # (measured net, growth site, payers)
         chosen, rejected = None, []

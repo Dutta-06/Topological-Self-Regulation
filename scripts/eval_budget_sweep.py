@@ -61,6 +61,17 @@ def off_target(r) -> bool:
     return params > target or (r["kind"] == "c2" and params < 0.99 * target)
 
 
+def over_budget_share(log: Path):
+    """Fraction of training (by step) after which the run was last above its budget."""
+    last_over, last = 0, 0
+    for line in log.open(encoding="utf-8"):
+        d = json.loads(line)
+        last = max(last, d["step"])
+        if d.get("budget_at_t") is not None and d["deployed_after"] > d["budget_at_t"]:
+            last_over = max(last_over, d["step"])
+    return last_over / last if last else None
+
+
 def load(root: Path, ref_roots):
     """recs[cell][budget_tag][(arm, kind, seed)] -> record; refs[cell][seed] -> record."""
     recs = collections.defaultdict(lambda: collections.defaultdict(dict))
@@ -143,6 +154,23 @@ def main():
             if any(c != "--" for c in cells):
                 emit(f"| {a[0]} {a[1]} − {b_[0]} {b_[1]} | " + " | ".join(cells) + f" | {q} |")
         emit("")
+        sched = []
+        for arm in ("nobank", "calibrated"):
+            cells_ = []
+            for b in budgets:
+                v = [over_budget_share(p) for p in sorted((root / b / cell).glob(f"{arm}_s*_decisions.jsonl"))]
+                v = [x for x in v if x is not None]
+                cells_.append(f"{100 * st.mean(v):.0f}% ({len(v)})" if v else "--")
+            if any(c != "--" for c in cells_):
+                sched.append(f"| {arm} | " + " | ".join(cells_) + " |")
+        if sched:
+            emit("Schedule: how far into training the online run was still above its budget. The ramp ends at "
+                 "50%; a larger value means the network trained oversized for longer than intended.\n")
+            emit("| arm | " + " | ".join(f"{b[1:]}%" for b in budgets) + " |")
+            emit("|---|" + "---|" * len(budgets))
+            for line in sched:
+                emit(line)
+            emit("")
     if args.markdown:
         Path(args.markdown).write_text("\n".join(out) + "\n", encoding="utf-8")
 

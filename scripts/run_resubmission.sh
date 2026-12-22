@@ -30,6 +30,11 @@ if has 2; then
   echo "=== 2. budget sweep at 70 / 50 / 30% ==="
   $PY scripts/run_budget_sweep.py --seeds $SEEDS \
       --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
+  # MobileNetV2 at 85% again, with a removal cap that keeps pace with the schedule. The archived
+  # runs (cap 4) stayed above their budget until step 30,100 of 39,100, so "online beats dense and
+  # its own retrain" there may be an effect of training oversized. This run reaches the budget on time.
+  $PY scripts/run_budget_sweep.py --seeds $SEEDS --budgets 0.85 --cells mobilenet_v2/cifar100 --arms ref nobank \
+      --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
 fi
 
 if has 3; then
@@ -62,5 +67,7 @@ if has 5; then
   echo "=== 5. tables ==="
   $PY scripts/eval_ablations.py --metric final --markdown reports/ABLATIONS_WITH_CONTROLS.md > /dev/null
   $PY scripts/eval_budget_sweep.py --metric final --markdown reports/BUDGET_SWEEP.md
-  echo "wrote reports/ABLATIONS_WITH_CONTROLS.md and reports/BUDGET_SWEEP.md"
+  $PY scripts/eval_growth_logs.py --root results/ablations results/ablations_b100 --markdown reports/GROWTH_LOGS.md > /dev/null
+  $PY scripts/plot_budget_sweep.py --metric final --also results/ablations:85 || true
+  echo "wrote reports/ABLATIONS_WITH_CONTROLS.md, BUDGET_SWEEP.md, GROWTH_LOGS.md and paper/figures/frontier.pdf"
 fi
