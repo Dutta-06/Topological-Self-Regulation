@@ -67,8 +67,8 @@ def main():
         cdir = Path(args.out_root) / f"{ra.ARCH_KEY[spec['arch']]}_{spec['dataset']}"
         cdir.mkdir(parents=True, exist_ok=True)
         ck = cdir / f"{spec['arm']}_s{spec['seed']}_widths.pt"
-        torch.save({"args": {"arch": spec["arch"], "dataset": spec["dataset"], "cifar_stem": True,
-                             "seed": spec["seed"]},
+        torch.save({"args": {"arch": spec["arch"], "dataset": spec["dataset"],
+                             "cifar_stem": spec.get("cifar_stem", True), "seed": spec["seed"]},
                     "final_widths": {int(t): int(v) for t, v in spec["final_widths"].items()},
                     "params": spec["params"]}, ck)
         jobs.append((spec["arm"], str(ck)))

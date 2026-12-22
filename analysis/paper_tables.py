@@ -6,8 +6,15 @@ cell's KNEE, and a full per-budget frontier for the appendix.
 
 Knee rule (identical to scripts/campaign.sh::detect_knee, so the rows land
 exactly where the Stage-2 seeds were run): the tightest budget whose seed-42
-C2 test MSE is within TOL of the seed-42 reference. A fixed tolerance, declared
+C2 MSE is within TOL of the seed-42 reference. A fixed tolerance, declared
 up front -- never argmin, which would be selecting on noise.
+
+Which split the knee is read on is `--knee-on`. The submitted tables used
+`test`: the budget each row reports was chosen with the very numbers the row
+then shows, so "C2 within 3% of the reference at the knee" holds by
+construction. `val` selects on validation MSE (each checkpoint's `val_mse`,
+recorded at its best-validation epoch) and leaves the test numbers untouched
+by the choice. `--knee-report` lists both knees per cell.
 
 Conventions that must survive into the paper's caption:
   * TSR-X is reported at its FINAL (search-converged) architecture
@@ -174,19 +181,58 @@ def _cell(sweep, ref_dir, arch, ds, h, br, metric):
     }
 
 
-def _knee(sweep, ref_dir, arch, ds, h, tol):
+KNEE_ON = "test"   # "test" (as submitted) or "val"; set from --knee-on
+
+
+def _knee(sweep, ref_dir, arch, ds, h, tol, split=None):
+    key = f"{split or KNEE_ON}_mse"
     refs = _references(ref_dir, arch, ds, h)
-    if not refs or refs[0].get("test_mse") is None:
+    if not refs or refs[0].get(key) is None:
         return None
-    ref = refs[0]["test_mse"]  # seed-42 reference, as the campaign used
+    ref = refs[0][key]  # seed-42 reference, as the campaign used
     best = None
     for br in _budgets(sweep, arch, ds, h):
         c2 = _load(os.path.join(sweep, f"c2_{_tag(arch, ds, h)}_br{br}.pt"))
-        t = c2.get("test_mse") if c2 else None
+        t = c2.get(key) if c2 else None
         if t is not None and (t - ref) / ref <= tol:
             if best is None or float(br) < float(best):
                 best = br
     return best
+
+
+def _knee_split():
+    return "validation" if KNEE_ON == "val" else "test"
+
+
+def knee_report(sweep, ref_dir, h, tol, datasets=None):
+    """Per cell: the knee chosen on test MSE, the knee chosen on validation
+    MSE, and the seed-42 C2 test gap to the reference at each."""
+    lines = ["| model | dataset | knee on test | knee on val | C2 test gap at test-knee | at val-knee |",
+             "|---|---|---|---|---|---|"]
+    moved = total = 0
+    for arch, aname in ARCHS:
+        for ds, dname in DATASETS:
+            if datasets and ds not in datasets:
+                continue
+            kt = _knee(sweep, ref_dir, arch, ds, h, tol, "test")
+            kv = _knee(sweep, ref_dir, arch, ds, h, tol, "val")
+            if kt is None and kv is None:
+                continue
+            refs = _references(ref_dir, arch, ds, h)
+            ref = refs[0].get("test_mse") if refs else None
+
+            def gap(br):
+                if br is None or not ref:
+                    return "--"
+                c2 = _load(os.path.join(sweep, f"c2_{_tag(arch, ds, h)}_br{br}.pt"))
+                t = c2.get("test_mse") if c2 else None
+                return "--" if t is None else f"{100 * (t - ref) / ref:+.2f}%"
+
+            total += 1
+            moved += kt != kv
+            lines.append(f"| {aname} | {dname} | {kt or 'none'} | {kv or 'none'} | {gap(kt)} | {gap(kv)} |")
+    lines.append(f"\n{moved} of {total} cells change their knee when it is chosen on validation.")
+    return "\n".join(lines)
 
 
 # -------------------------------------------------------------------- tables
@@ -271,7 +317,7 @@ def render_main_tex(rows, metric, tol, h):
         r"\bottomrule",
         r"\end{tabular}}",
         (rf"\caption{{Time-series forecasting at horizon {h}, one row per model and dataset at its "
-         rf"\emph{{knee}}: the tightest parameter budget whose C2 test {M} stays within "
+         rf"\emph{{knee}}: the tightest parameter budget whose C2 {_knee_split()} MSE stays within "
          rf"{tol*100:.0f}\% of the reference (declared before inspecting results). "
          rf"\textbf{{C2}} retrains the architecture discovered by TSR-X from scratch and is the claim; "
          rf"\textbf{{C3}} retrains a \emph{{random}} allocation matched to the same parameter count "
@@ -343,7 +389,8 @@ def render_frontier_tex(blocks, tol, h, label="tab:ts-frontier", title=""):
                          f"{_fmt(c['c2'], latex=True)} & {_fmt(c['c3'], latex=True)} & {g} \\\\")
     lines += [r"\bottomrule", r"\end{tabular}",
               (rf"\caption{{{title}Full compression frontier at horizon {h} (test MSE, lower is better). "
-               rf"$^\star$marks the knee (tightest budget with C2 within {tol*100:.0f}\% of the reference). "
+               rf"$^\star$marks the knee (tightest budget with C2 {_knee_split()} MSE within "
+               rf"{tol*100:.0f}\% of the reference). "
                rf"C2$-$C3 $<0$ means the TSR-X-discovered allocation beat random allocation at the same "
                rf"parameter count. $^\dagger$Validity check failed.}}"),
               rf"\label{{{label}}}", r"\end{table}"]
@@ -401,7 +448,7 @@ def render_standalone(args, main_mse, main_mae, blocks):
         r"  \item \textbf{C3 (control):} a \emph{random} width allocation at the same parameter count "
         r"(matched to within 1\%), retrained from scratch. C2 vs.\ C3 isolates whether the TSR-X "
         r"signal chose the allocation better than chance.",
-        rf"  \item \textbf{{Knee:}} the tightest budget whose seed-42 C2 test MSE is within "
+        rf"  \item \textbf{{Knee:}} the tightest budget whose seed-42 C2 {_knee_split()} MSE is within "
         rf"{args.tol*100:.0f}\% of the seed-42 reference. The tolerance was fixed before results were read.",
         r"  \item Values are mean$_{\pm\text{std}}$ over available runs; $n$ is shown per cell. "
         r"Test metrics are computed on normalised data (train-split statistics).",
@@ -470,6 +517,10 @@ def main():
     ap.add_argument("--horizon", type=int, default=96)
     ap.add_argument("--tol", type=float, default=0.03,
                     help="knee tolerance, relative to reference test MSE (must match the campaign)")
+    ap.add_argument("--knee-on", choices=["test", "val"], default="test",
+                    help="split the knee is selected on: test (as submitted) or val (selection-free test numbers)")
+    ap.add_argument("--knee-report", action="store_true",
+                    help="only list, per cell, the knee under each rule and the test gap there")
     ap.add_argument("--latex-dir", default=None, help="write ts_table_*.tex here")
     ap.add_argument("--datasets", nargs="+", default=None,
                     choices=[d for d, _ in DATASETS],
@@ -477,6 +528,11 @@ def main():
     ap.add_argument("--standalone", default=None,
                     help="write a complete compilable .tex document with all results to this path")
     args = ap.parse_args()
+    global KNEE_ON
+    KNEE_ON = args.knee_on
+    if args.knee_report:
+        print(knee_report(args.sweep_dir, args.ref_dir, args.horizon, args.tol, args.datasets))
+        return
 
     main_mse = main_rows(args.sweep_dir, args.ref_dir, args.horizon, args.tol, "mse", args.datasets)
     main_mae = main_rows(args.sweep_dir, args.ref_dir, args.horizon, args.tol, "mae", args.datasets)
@@ -484,7 +540,8 @@ def main():
     if not main_mse and not blocks:
         raise SystemExit(f"no sweep checkpoints under {args.sweep_dir}")
 
-    print(f"## Main results — test MSE at each knee (horizon {args.horizon}, tolerance {args.tol*100:.0f}%)\n")
+    print(f"## Main results — test MSE at each knee (horizon {args.horizon}, tolerance {args.tol*100:.0f}%, "
+          f"knee chosen on {_knee_split()} MSE)\n")
     print(render_main_md(main_mse, "mse"))
     print(f"\n## Main results — test MAE at the same knees\n")
     print(render_main_md(main_mae, "mae"))

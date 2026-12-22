@@ -87,6 +87,31 @@ Run tests:
 pytest
 ```
 
+### Controls, budget sweep and calibrated growth (post-review experiments)
+
+None of these change the released controller; each is opt-in.
+
+```bash
+# Uniform- and random-width controls at a matched count (specs are committed under results/sweep/specs)
+python scripts/run_c2_from.py --specs results/sweep/specs/b85/*/*.json          # 85%, into results/ablations
+python scripts/eval_ablations.py
+
+# Budget sweep at 70 / 50 / 30%: bank-free TSR, OTOv2, l1 / Taylor from scratch, uniform, random
+python scripts/run_budget_sweep.py --dry-run
+python scripts/run_budget_sweep.py --gpus 0 1
+python scripts/eval_budget_sweep.py --markdown reports/BUDGET_SWEEP.md
+
+# Calibrated growth: births certified by loss changes measured on held-out batches,
+# trained candidate features, newborn protection (tsrx/alloc/calibrated.py)
+python -m bench.train_tsrx --arch resnet18 --dataset cifar100 --growth calibrated \
+    --budget-ratio 0.85 --epochs 100 --out results/tsrx/resnet18_cifar100_calibrated.pt
+python scripts/run_ablations.py --arms calibrated misalloc_calibrated --c2-arms calibrated misalloc_calibrated
+
+# Forecasting: knees chosen on validation instead of test MSE
+python -m analysis.paper_tables --knee-report
+python -m analysis.paper_tables --knee-on val
+```
+
 ---
 
 ## Key Documents & Reports

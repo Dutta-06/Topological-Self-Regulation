@@ -1,0 +1,193 @@
+"""Width controls, the budget sweep runner and its aggregator, and the
+validation-selected forecasting knee.
+Run: python -m pytest tests_tsrx/test_width_controls.py -q
+"""
+
+import argparse
+import json
+import sys
+
+import pytest
+import torch
+import torch.nn as nn
+
+from bench.models import build_model
+from bench.resize import resize_model_to_widths
+from bench.width_controls import (count_params, editable_widths, params_at, random_widths, scaled_to_budget,
+                                  uniform_widths)
+from tsrx.graph.bundle import build_all_bundles
+from tsrx.graph.groups import discover_groups
+from tsrx.graph.trace import trace_model
+from tsrx.sense.candidates import CandidateBank
+
+
+def _small():
+    return nn.Sequential(
+        nn.Conv2d(3, 24, 3, padding=1, bias=False), nn.BatchNorm2d(24), nn.ReLU(),
+        nn.Conv2d(24, 48, 3, padding=1, bias=False), nn.BatchNorm2d(48), nn.ReLU(),
+        nn.Conv2d(48, 96, 3, padding=1, bias=False), nn.BatchNorm2d(96), nn.ReLU(),
+        nn.AdaptiveAvgPool2d(1), nn.Flatten(), nn.Linear(96, 10))
+
+
+X = torch.zeros(2, 3, 16, 16)
+
+
+def test_controls_span_exactly_the_groups_the_controller_edits():
+    x = torch.zeros(2, 3, 32, 32)
+    m = build_model("resnet18", 100, cifar_stem=True)
+    bank = CandidateBank(m, build_all_bundles(discover_groups(trace_model(m.eval(), (x,))), m), k=4)
+    ours = editable_widths(lambda: build_model("resnet18", 100, cifar_stem=True), x)
+    assert ours == {t: h.base_size for t, h in bank.handles.items()}
+
+
+@pytest.mark.parametrize("ratio", [0.85, 0.5, 0.3])
+def test_uniform_control_sits_just_under_the_target(ratio):
+    base = editable_widths(_small, X)
+    dense = count_params(_small())
+    target = int(dense * ratio)
+    widths, params = uniform_widths(_small, X, target, min_size=8)
+    assert set(widths) == set(base)
+    assert params == params_at(_small, X, widths) <= target
+    assert params >= 0.99 * target                       # within one unit's cost on a network this small
+    assert all(w >= 8 for w in widths.values())
+    scale = [widths[t] / base[t] for t in base]
+    assert max(scale) - min(scale) <= 2.0 / min(base.values())   # one common factor, up to rounding and top-up
+    # one more unit anywhere would break the budget
+    for t in widths:
+        bigger = dict(widths)
+        bigger[t] += 1
+        assert params_at(_small, X, bigger) > target
+
+
+def test_random_control_is_reproducible_nonuniform_and_under_the_target():
+    base = editable_widths(_small, X)
+    target = int(count_params(_small()) * 0.5)
+    a, pa = random_widths(_small, X, target, seed=1)
+    b, pb = random_widths(_small, X, target, seed=1)
+    c, pc = random_widths(_small, X, target, seed=2)
+    assert a == b and pa == pb and a != c
+    for w, p in ((a, pa), (c, pc)):
+        assert 0.98 * target <= p <= target
+        for t in w:                                      # no further unit fits anywhere
+            bigger = dict(w)
+            bigger[t] += 1
+            assert params_at(_small, X, bigger) > target
+    scale = [a[t] / base[t] for t in base]
+    assert max(scale) - min(scale) > 0.05                # visibly not a common factor
+    rebuilt = resize_model_to_widths(_small(), {str(t): w for t, w in a.items()}, X)
+    assert count_params(rebuilt) == pa
+    assert torch.isfinite(rebuilt(X)).all()
+
+
+def test_target_below_the_width_floor_is_refused():
+    with pytest.raises(ValueError, match="width floor"):
+        scaled_to_budget(_small, X, target_params=100, min_size=8)
+
+
+# ------------------------------------------------------------------ runner
+
+def _args(tmp_path, **kw):
+    base = dict(cells=["resnet18/cifar100", "mobilenet_v2/cifar100"], budgets=[0.5, 0.3], seeds=[42, 43],
+                arms=["ref", "nobank", "oto", "l1_scratch", "taylor_scratch"], epochs=100,
+                max_prunes_per_update=32, budget_end_frac=0.5, num_workers=2, data_root="./data",
+                out_root=str(tmp_path / "sweep"), ref_root=None, dry_run=True)
+    base.update(kw)
+    return argparse.Namespace(**base)
+
+
+def test_sweep_chains_cover_every_arm_at_every_budget(tmp_path):
+    import scripts.run_budget_sweep as rs
+    refs, chains = rs.build(_args(tmp_path))
+    assert len(refs) == 4                                            # 2 cells x 2 seeds, shared by all budgets
+    outs = [job[0] for chain in chains for job in chain]
+    assert len(outs) == len(set(outs))
+    rel = {str(o.relative_to(tmp_path / "sweep")) for o in outs}
+    for b in ("b50", "b30"):
+        for s in (42, 43):
+            for cell in ("resnet18_cifar100", "mobilenetv2_cifar100"):
+                for name in (f"nobank_s{s}.pt", f"nobank_c2_s{s}.pt", f"l1_scratch_c2_s{s}.pt",
+                             f"taylor_scratch_c2_s{s}.pt"):
+                    assert f"{b}/{cell}/{name}" in rel
+            assert f"{b}/resnet18_cifar100/oto_s{s}.pt" in rel and f"{b}/resnet18_cifar100/oto_c2_s{s}.pt" in rel
+            assert f"{b}/mobilenetv2_cifar100/oto_s{s}.pt" not in rel     # OTOv2 driver has no MobileNetV2
+    by_out = {str(job[0].relative_to(tmp_path / "sweep")): job for chain in chains for job in chain}
+    out, cmd, meta = by_out["b30/resnet18_cifar100/nobank_s42.pt"]
+    assert cmd[cmd.index("--budget-ratio") + 1] == "0.3" and cmd[cmd.index("--k") + 1] == "0"
+    assert cmd[cmd.index("--max-prunes-per-update") + 1] == "32" and meta["kind"] == "online"
+    out, cmd, meta = by_out["b30/resnet18_cifar100/taylor_scratch_c2_s42.pt"]
+    dense = count_params(build_model("resnet18", 100, cifar_stem=True))
+    assert cmd[cmd.index("--target-params") + 1] == str(int(dense * 0.3))
+    assert cmd[cmd.index("--reference") + 1].endswith("ref/resnet18_cifar100/ref_s42.pt")
+    assert meta["kind"] == "c2" and meta["budget_ratio"] == 0.3
+    # a discovery run and its retrain are one chain, in that order
+    chain = next(c for c in chains if c[0][0].name == "nobank_s42.pt" and "b30" in str(c[0][0]))
+    assert [j[0].name for j in chain] == ["nobank_s42.pt", "nobank_c2_s42.pt"]
+    assert not (tmp_path / "sweep").exists()                          # a dry run writes nothing
+
+
+def test_sweep_writes_control_stubs_that_the_c2_trainer_reads(tmp_path, monkeypatch):
+    import scripts.run_budget_sweep as rs
+
+    def fake_specs(arch, ds, ratio, seeds, *a, **k):
+        for seed in seeds:
+            for arm in ("uniform", "randw"):
+                yield {"arm": arm, "arch": arch, "dataset": ds, "seed": seed, "cifar_stem": True,
+                       "final_widths": {"1": 40, "3": 41}, "params": 123, "target_params": 130,
+                       "budget_ratio": ratio}
+    monkeypatch.setattr(rs, "control_specs", fake_specs)
+    args = _args(tmp_path, cells=["resnet18/cifar100"], budgets=[0.5], seeds=[42], arms=["uniform"], dry_run=False)
+    refs, chains = rs.build(args)
+    assert refs == [] and len(chains) == 1
+    out, cmd, meta = chains[0][0]
+    assert out.name == "uniform_c2_s42.pt" and meta == {"arch": "resnet18", "dataset": "cifar100", "seed": 42,
+                                                         "budget_ratio": 0.5, "arm": "uniform", "kind": "c2"}
+    stub = torch.load(cmd[cmd.index("--tsrx-checkpoint") + 1], weights_only=False)
+    assert stub["final_widths"] == {1: 40, 3: 41} and stub["args"]["arch"] == "resnet18"
+    assert (out.parent / "uniform_s42_spec.json").exists() and not (out.parent / "randw_s42_spec.json").exists()
+
+
+# -------------------------------------------------------------- aggregator
+
+def test_sweep_table_pairs_by_seed_and_flags_unmatched_counts(tmp_path, capsys, monkeypatch):
+    import scripts.eval_budget_sweep as ev
+    root = tmp_path / "sweep"
+    acc = {"ref": {42: 0.77, 43: 0.78}, "uniform": {42: 0.70, 43: 0.72}, "nobank": {42: 0.73, 43: 0.74}}
+    for s in (42, 43):
+        d = root / "ref" / "resnet18_cifar100"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"ref_s{s}.json").write_text(json.dumps({"arm": "ref", "kind": "ref", "seed": s,
+                                                      "best_val_acc": acc["ref"][s], "params": 1000}))
+        d = root / "b30" / "resnet18_cifar100"
+        d.mkdir(parents=True, exist_ok=True)
+        for arm in ("uniform", "nobank"):
+            over = arm == "nobank" and s == 43
+            (d / f"{arm}_c2_s{s}.json").write_text(json.dumps({
+                "arm": arm, "kind": "c2", "seed": s, "best_val_acc": acc[arm][s],
+                "params": 310 if over else 299, "target_params": 300}))
+        (d / f"uniform_s{s}_spec.json").write_text(json.dumps({"arm": "uniform", "seed": s}))   # not a result
+    monkeypatch.setattr(sys, "argv", ["x", "--root", str(root), "--ref-root", str(tmp_path / "none")])
+    ev.main()
+    text = capsys.readouterr().out
+    assert "| uniform | c2 | 71.00 ± 1.41 (2) |" in text
+    assert "| nobank | c2 | 73.50 ± 0.71 (2)† |" in text             # one run above its target
+    assert "| nobank c2 − uniform c2 | 2.50 ± 0.71 (w 2/2) |" in text
+    assert "| uniform c2 − ref ref | -6.50 ± 0.71 (w 0/2) |" in text
+
+
+# ----------------------------------------------------------- forecasting knee
+
+def test_knee_can_be_chosen_on_validation_instead_of_test(tmp_path):
+    import analysis.paper_tables as pt
+    sweep, ref = tmp_path / "sweep", tmp_path / "ref"
+    sweep.mkdir()
+    ref.mkdir()
+    torch.save({"test_mse": 0.200, "val_mse": 0.300, "params": 1000}, ref / "patchtst_weather_h96.pt")
+    for br, test, val in (("0.3", 0.204, 0.330), ("0.5", 0.215, 0.305), ("0.7", 0.201, 0.301)):
+        torch.save({"test_mse": test, "val_mse": val, "params": 500}, sweep / f"c2_patchtst_weather_h96_br{br}.pt")
+        torch.save({"final_test_mse": test, "final_params": 500}, sweep / f"tsrx_patchtst_weather_h96_br{br}.pt")
+    a = (str(sweep), str(ref), "patchtst", "weather", 96, 0.03)
+    assert pt._knee(*a) == "0.3" and pt._knee(*a, "test") == "0.3"     # default: as submitted
+    assert pt._knee(*a, "val") == "0.5"                                 # 0.3 is 10% worse on validation
+    report = pt.knee_report(str(sweep), str(ref), 96, 0.03)
+    assert "| PatchTST | Weather | 0.3 | 0.5 | +2.00% | +7.50% |" in report
+    assert "1 of 1 cells change" in report

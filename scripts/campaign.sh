@@ -174,7 +174,9 @@ if has_stage 1; then
   done
 fi
 
-# Tightest budget whose C2 test MSE stays within TOL of the reference. Fixed
+# Tightest budget whose C2 MSE stays within TOL of the reference, on the test
+# split as submitted or, with KNEE_ON=val, on validation (so the choice does
+# not use the numbers that are then reported). Fixed
 # tolerance declared up front rather than argmin — Stage 1's own deltas were
 # already shown to be non-monotone in compression on the first (TCN) sweep,
 # so picking the best-looking point would be selecting on noise.
@@ -184,17 +186,18 @@ detect_knee () {
 import glob, os, re, sys, torch
 arch, ds, tag = sys.argv[1], sys.argv[2], sys.argv[3]
 TOL = float(os.environ.get("TOL", "0.03"))
+KEY = os.environ.get("KNEE_ON", "test") + "_mse"   # KNEE_ON=val selects on validation MSE
 ref = None
 for p in glob.glob(f"results/ts_reference/{arch}_{ds}_h96.pt"):
     ck = torch.load(p, map_location="cpu", weights_only=False)
-    ref = ck.get("test_mse"); break
+    ref = ck.get(KEY); break
 if ref is None: print(""); raise SystemExit
 best = ""
 for p in sorted(glob.glob(f"results/ts_sweep/c2_{tag}_br*.pt")):
     m = re.search(r"_br([0-9.]+)\.pt$", p)
     if not m: continue
     ck = torch.load(p, map_location="cpu", weights_only=False)
-    t = ck.get("test_mse")
+    t = ck.get(KEY)
     if t is None: continue
     if (t - ref) / ref <= TOL:
         if best == "" or float(m.group(1)) < float(best):

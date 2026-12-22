@@ -7,6 +7,12 @@ version's output; download that output and copy ablations/<cell>/* into the
 local results/ablations/<cell>/ (scripts/eval_ablations.py reads them as-is).
 
     python scripts/kaggle/make_notebook.py --cells vgg16_bn/cifar100 --seeds 44
+
+--runner sweep writes a slice of the budget sweep (scripts/run_budget_sweep.py)
+instead; its output is /kaggle/working/sweep, to be merged into results/sweep/:
+
+    python scripts/kaggle/make_notebook.py --runner sweep --branch <branch> \
+        --cells resnet18/cifar100 --seeds 42 --budgets 0.5
 """
 
 import argparse
@@ -34,12 +40,17 @@ def main():
     ap.add_argument("--repo", default="https://github.com/Dutta-06/Topological-Self-Regulation.git")
     ap.add_argument("--hours", type=float, default=8.5,
                     help="start no new job after this; leaves room for one ~3 h job under the 12 h cap")
-    ap.add_argument("--runner", choices=["ablations", "sensitivity"], default="ablations")
+    ap.add_argument("--runner", choices=["ablations", "sensitivity", "sweep"], default="ablations")
+    ap.add_argument("--budgets", nargs="*", type=float, default=[0.5], help="sweep: budget ratios for this session")
     ap.add_argument("--only", nargs="*", default=None, help="sensitivity settings for this session")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.out is None:
-        tag = "ablations" if args.runner == "ablations" else "sensitivity_" + "_".join(args.only or ["all"])
+        if args.runner == "sweep":
+            tag = ("sweep_" + "_".join(c.split("/")[0].replace("_", "") for c in args.cells)
+                   + "_s" + "-".join(map(str, args.seeds)) + "_b" + "-".join(f"{int(round(b * 100))}" for b in args.budgets))
+        else:
+            tag = "ablations" if args.runner == "ablations" else "sensitivity_" + "_".join(args.only or ["all"])
         args.out = str(HERE / f"{tag}_t4x2.ipynb")
 
     arms = f" --arms {' '.join(args.arms)}" if args.arms else ""
@@ -52,6 +63,17 @@ def main():
                    f"    --data-root /kaggle/working/data --out-root /kaggle/working/ablations")
         eval_cmd = "python scripts/eval_ablations.py --root /kaggle/working/ablations --metric final"
         out_dir = "ablations"
+    elif args.runner == "sweep":
+        budgets = " ".join(f"{b:g}" for b in args.budgets)
+        # OTOv2 needs the only_train_once package, which Kaggle images do not ship: not in the default slice
+        sweep_arms = arms or " --arms ref nobank l1_scratch taylor_scratch uniform randw"
+        title = f"budget sweep: {cells}, seeds {seeds}, budgets {budgets}"
+        run_cmd = (f"python scripts/run_budget_sweep.py --cells {cells} --seeds {seeds} --budgets {budgets}{sweep_arms} \\\n"
+                   f"    --gpus 0 1 --num-workers 2 --stop-starting-after {args.hours} \\\n"
+                   f"    --data-root /kaggle/working/data --out-root /kaggle/working/sweep --ref-root /kaggle/working/sweep/ref")
+        eval_cmd = ("find /kaggle/working/sweep -name '*_widths.pt' -delete; "
+                    "python scripts/eval_budget_sweep.py --root /kaggle/working/sweep --metric final")
+        out_dir = "sweep"
     else:
         only = f" --only {' '.join(args.only)}" if args.only else ""
         title = f"sensitivity sweep: {args.cells[0]}, seed {args.seeds[0]}{only}"
@@ -70,7 +92,7 @@ def main():
 
 Two jobs at a time, one per T4. Settings: **GPU T4 x2**, **Internet on**, run as a
 committed version (Save Version -> Save & Run All). Outputs land in
-`/kaggle/working/{out_dir}`; copy `{out_dir}/<cell>/*` into the local `results/{out_dir}/<cell>/`.
+`/kaggle/working/{out_dir}`; merge it into the local `results/{out_dir}/` (same sub-folders).
 If the repository is private, add a Kaggle secret `GITHUB_TOKEN` (read access)."""),
             code(f"""
 import os, subprocess
