@@ -39,7 +39,7 @@ is the only thing the ablation moves. Event cadence is unchanged by design.
 
 import random
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Set, Tuple
 
 import torch
 import torch.nn as nn
@@ -64,6 +64,10 @@ class ExchangeDecision:
     prune_rho: float = 0.0
     delta_loss_bound: float = 0.0
     details: dict = field(default_factory=dict)
+    # Calibrated growth only (tsrx/alloc/calibrated.py): the measured opening
+    # step t*. When set, the port opens at -t* u/||u|| with the norm taken over
+    # the whole port, and growth is applied before the removal that pays for it.
+    grow_step: Optional[float] = None
     # Filled by apply_exchange: how the edit was executed (edit order, how
     # each grown port was initialised). Empty until the decision is applied.
     applied_info: dict = field(default_factory=dict)
@@ -109,8 +113,13 @@ def _gather_removal_options(
     min_size_per_group: int,
     act_stats=None,
     H_max: float = 1.0,
+    protected: Optional[Dict[int, Set[int]]] = None,
 ) -> List[dict]:
-    """One removal option per prunable group (argmin real-unit saliency)."""
+    """One removal option per prunable group (argmin real-unit saliency).
+
+    `protected` ({tap: indices}, from `NewbornTracker.protected`) withholds
+    units from removal; a group whose every unit is protected offers none.
+    The group's saliency scale is still taken over all its units."""
     model = bank.model
     options: List[dict] = []
     for tap, h in bank.handles.items():
@@ -136,7 +145,14 @@ def _gather_removal_options(
                 second_order_total = float((scored - real_sal).sum().item())
                 real_sal = scored
 
-        min_j = int(real_sal.argmin().item())
+        ranked = real_sal
+        shielded = sorted(i for i in (protected or {}).get(tap, ()) if i < h.base_size)
+        if shielded:
+            if len(shielded) >= h.base_size:
+                continue
+            ranked = real_sal.clone()
+            ranked[torch.as_tensor(shielded, device=ranked.device)] = float("inf")
+        min_j = int(ranked.argmin().item())
         min_rho_val = float(real_sal[min_j].item())
         rho = min_rho_val / kp
         sal_scale = float(real_sal.median().item()) if real_sal.numel() else 0.0
@@ -152,6 +168,7 @@ def _gather_removal_options(
             "rho": rho,
             "size": h.base_size,
             "first_order_share": first_order_share,
+            "n_protected": len(shielded),
         })
     return options
 
@@ -166,8 +183,10 @@ def _feasibility_prunes(
     max_prunes_per_update: int,
     act_stats=None,
     H_max: float = 1.0,
+    protected: Optional[Dict[int, Set[int]]] = None,
 ) -> List[ExchangeDecision]:
-    options = _gather_removal_options(bank, saliency_sum, n_seen, min_size_per_group, act_stats, H_max)
+    options = _gather_removal_options(bank, saliency_sum, n_seen, min_size_per_group, act_stats, H_max,
+                                      protected=protected)
     # Cheapest damage-per-param-freed first (Remark 4.3's rho ordering still
     # applies here — feasibility only waives the DEADNESS test, not the
     # preference for low-damage removals).
@@ -214,6 +233,7 @@ def evaluate_exchange(
     deployed_params: Optional[int] = None,
     growth_mode: str = "grad",
     rng: Optional[random.Random] = None,
+    protected: Optional[Dict[int, Set[int]]] = None,
 ) -> ExchangeDecision:
     """Optimality-regime core: argmax growth density vs argmin removal
     density, Definition 4.5's accept rule. Assumes the caller has already
@@ -262,7 +282,8 @@ def evaluate_exchange(
         })
 
     # 2. Gather removal densities rho_ell for all groups
-    removal_options = _gather_removal_options(bank, saliency_sum, n_seen, min_size_per_group, act_stats, H_max)
+    removal_options = _gather_removal_options(bank, saliency_sum, n_seen, min_size_per_group, act_stats, H_max,
+                                              protected=protected)
 
     if not growth_options and not removal_options:
         return ExchangeDecision(action="none", regime="optimality", reason="no_options")
@@ -386,6 +407,7 @@ def evaluate_structural_update(
     max_prunes_per_update: int = 4,
     growth_mode: str = "grad",
     rng: Optional[random.Random] = None,
+    protected: Optional[Dict[int, Set[int]]] = None,
 ) -> List[ExchangeDecision]:
     """Entry point: dispatch feasibility vs optimality regime by comparing
     `deployed_params` (bank.deployed_params(), NOT candidate-inflated) to
@@ -397,6 +419,7 @@ def evaluate_structural_update(
         return _feasibility_prunes(
             bank, saliency_sum, n_seen, deployed_params, budget_at_t,
             min_size_per_group, max_prunes_per_update, act_stats, H_max,
+            protected=protected,
         )
 
     dec = evaluate_exchange(
@@ -414,6 +437,7 @@ def evaluate_structural_update(
         deployed_params=deployed_params,
         growth_mode=growth_mode,
         rng=rng,
+        protected=protected,
     )
     return [dec]
 
@@ -424,6 +448,8 @@ def apply_exchange(
     optimizer: Optional[torch.optim.Optimizer] = None,
     eps: float = 1e-3,
     grow_first: bool = False,
+    tracker=None,
+    step: Optional[int] = None,
 ) -> dict:
     """Execute an accepted structural decision on the model.
 
@@ -436,6 +462,11 @@ def apply_exchange(
     appends the promoted unit at index `base_size`, so the pruned index (always
     < the old base_size) still names the same unit, in its own group or in any
     group sharing a module on another axis.
+
+    A decision carrying `grow_step` (calibrated growth) opens the port at that
+    measured step with the norm taken over the whole port, and is always
+    applied grow-first. `tracker` (a `NewbornTracker`) is told of every edit
+    in the order it happens, with `step` as the birth / removal time.
 
     Returns (and stores on `decision.applied_info`) the edit order and, for
     growth, how each consumer block's port was opened.
@@ -452,15 +483,24 @@ def apply_exchange(
     if do_grow:
         assert decision.grow_tap is not None and decision.grow_cand_idx is not None
 
+    calibrated = decision.grow_step is not None
+
     def _prune() -> None:
         h_prune = bank.handles[decision.prune_tap]
         prune_group_index(bank.model, h_prune.bundle, idx=decision.prune_idx, optimizer=optimizer, bank=bank)
+        if tracker is not None:
+            tracker.record_prune(decision.prune_tap, decision.prune_idx, step)
 
     def _grow() -> None:
         info["port_init"] = materialize_candidate(
-            bank, tap=decision.grow_tap, cand_idx=decision.grow_cand_idx, eps=eps, optimizer=optimizer)
+            bank, tap=decision.grow_tap, cand_idx=decision.grow_cand_idx,
+            eps=decision.grow_step if calibrated else eps, optimizer=optimizer, joint_norm=calibrated)
+        if calibrated:
+            info["grow_step"] = decision.grow_step
+        if tracker is not None:
+            tracker.record_grow(decision.grow_tap, -1 if step is None else step)
 
-    if do_grow and do_prune and grow_first:
+    if do_grow and do_prune and (grow_first or calibrated):
         info["order"] = "grow_first"
         _grow()
         _prune()

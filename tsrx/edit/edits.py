@@ -196,8 +196,15 @@ def materialize_candidate(
     cand_idx: int,
     eps: float = 1e-3,
     optimizer: Optional[torch.optim.Optimizer] = None,
+    joint_norm: bool = False,
 ) -> Dict[str, str]:
     """Materialize candidate `cand_idx` (0 <= cand_idx < k) into a real channel.
+
+    `joint_norm=False` (released) normalises each consumer block on its own,
+    so a group with m consumers opens a port of norm eps*sqrt(m) that is not
+    parallel to u_c. `joint_norm=True` divides every block by the norm of the
+    whole port, giving exactly v = -eps * u_c / ||u_c||: the direction and
+    step the calibrated probe measured (tsrx/alloc/calibrated.py).
 
     1. Moves candidate `cand_idx` into the real channel set at index `base_size`.
     2. Initializes consumer port weights along optimal descent direction v* = -eps * u_c / ||u_c|| (Theorem 3.4).
@@ -314,6 +321,21 @@ def materialize_candidate(
                 setattr(mod, attr, getattr(mod, attr) + 1)
 
     # 3. Expand Consumer Slots and Wire Port Direction v* = -eps * u_c / ||u_c||
+    port_norm = None
+    if joint_norm:
+        sq, seen = 0.0, set()
+        for slot in h.bundle.consumer_slots:
+            if slot.module_name in seen:
+                continue
+            seen.add(slot.module_name)
+            g = modules[slot.module_name].weight.grad
+            if g is None:
+                continue
+            block = g.data[:, cand_slot_idx * slot.multiplicity:(cand_slot_idx + 1) * slot.multiplicity]
+            if bool(torch.isfinite(block).all()):
+                sq += float(block.double().pow(2).sum().item())
+        port_norm = max(sq ** 0.5, 1e-12)
+
     consumers_seen = set()
     for slot in h.bundle.consumer_slots:
         if slot.module_name in consumers_seen:
@@ -331,7 +353,7 @@ def materialize_candidate(
 
         cand_g = g.data[:, cand_cols] if g is not None else None
         if cand_g is not None and bool(torch.isfinite(cand_g).all()):
-            norm = cand_g.norm().clamp_min(1e-12)
+            norm = cand_g.norm().clamp_min(1e-12) if port_norm is None else port_norm
             v_star = -eps * (cand_g / norm)
             port_init[slot.module_name] = "grad"
         else:

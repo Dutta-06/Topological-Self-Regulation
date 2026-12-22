@@ -50,6 +50,9 @@ class ActivationStats:
     def __init__(self, model: nn.Module, bank) -> None:
         self.sums: dict = {}
         self.counts: dict = {}
+        # Set while running forward passes that are not training steps (edit
+        # probes, candidate training): they must not enter E[a_j^2].
+        self.paused = False
         self._handles = []
         modules = dict(model.named_modules())
         for tap, h in bank.handles.items():
@@ -86,7 +89,7 @@ class ActivationStats:
             # architecture, and Eq. (14)'s second-order term would rank
             # incumbents using the wrong model. Only accept the module this
             # instance actually registered on.
-            if mod is not owner:
+            if mod is not owner or self.paused:
                 return
             if not torch.is_tensor(out) or out.dim() < 2:
                 return

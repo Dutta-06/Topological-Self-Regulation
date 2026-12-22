@@ -26,8 +26,9 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ARM_ORDER = ["ref", "released", "fixed", "off", "random", "cost", "nobank", "oto",
-             "misalloc_static", "misalloc_released", "misalloc_off"]
+ARM_ORDER = ["ref", "released", "fixed", "off", "random", "cost", "calibrated", "nobank", "oto",
+             "uniform", "randw",
+             "misalloc_static", "misalloc_released", "misalloc_off", "misalloc_calibrated"]
 PAIRS = [  # (a, b, question answered by a - b)
     ("released", "off", "does growth help, as published?"),
     ("fixed", "off", "does growth help, with measured-direction births?"),
@@ -38,7 +39,15 @@ PAIRS = [  # (a, b, question answered by a - b)
     ("off", "oto", "removal-only TSR vs OTOv2 (one run from scratch, same count)"),
     ("nobank", "oto", "bank-free removal-only TSR vs OTOv2 (same count)"),
     ("nobank", "off", "does dropping the dormant bank change removal-only TSR?"),
+    ("calibrated", "off", "does calibrated growth help?"),
+    ("calibrated", "fixed", "calibrated growth vs the released rule with measured-direction births"),
+    ("nobank", "uniform", "is the discovered allocation better than a uniform one at the same count?"),
+    ("nobank", "randw", "... than a random non-uniform one?"),
+    ("oto", "uniform", "is OTOv2's allocation better than a uniform one?"),
+    ("randw", "uniform", "does non-uniformity alone help or hurt?"),
     ("misalloc_released", "misalloc_off", "from a mis-allocated start: does growth repair it?"),
+    ("misalloc_calibrated", "misalloc_off", "from a mis-allocated start: does calibrated growth repair it?"),
+    ("misalloc_calibrated", "misalloc_static", "calibrated TSR at 85% vs the mis-allocated start at 100% (both retrained)"),
     ("misalloc_released", "misalloc_static", "TSR at 85% vs the mis-allocated start at 100% (both retrained)"),
     ("misalloc_off", "misalloc_static", "removal-only at 85% vs the mis-allocated start at 100% (both retrained)"),
 ]

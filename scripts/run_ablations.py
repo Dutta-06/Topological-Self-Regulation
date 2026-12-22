@@ -8,6 +8,7 @@ For each cell and seed this trains, under one shared recipe:
   off        growth=off: removal-only TSR-X, same schedule/scores/bank
   random     growth group drawn at random, released cadence (grow_first)
   cost       growth group = cheapest feasible one (grow_first)
+  calibrated growth certified by measured loss changes (tsrx/alloc/calibrated.py)
 
 and, for the arms in --c2-arms, the static-matched retrain (C2) of each
 discovered architecture from its converged widths (bench.train_static_matched).
@@ -55,9 +56,16 @@ ARMS = {  # name -> (--growth, --exchange-order)
     # the DENSE count, as in every other arm
     "misalloc_released": ("grad", "prune_first"),
     "misalloc_off": ("off", "prune_first"),
+    # Calibrated growth (tsrx/alloc/calibrated.py): births measured in loss units on
+    # held-out batches, trained candidate features, newborn protection. Run it where
+    # only growth can help: from the mis-allocated start, and with --budget-ratio 1.0
+    # (no parameters to shed, so every edit is an exchange).
+    "calibrated": ("calibrated", "grow_first"),
+    "misalloc_calibrated": ("calibrated", "grow_first"),
 }
 _MISALLOC = ["--init-widths", "results/misalloc/resnet18_cifar100.json", "--budget-ratio", "0.8482104"]
-ARM_EXTRA = {"nobank": ["--k", "0"], "misalloc_released": _MISALLOC, "misalloc_off": _MISALLOC}
+ARM_EXTRA = {"nobank": ["--k", "0"], "misalloc_released": _MISALLOC, "misalloc_off": _MISALLOC,
+             "misalloc_calibrated": _MISALLOC}
 _print_lock = threading.Lock()
 
 
@@ -78,6 +86,19 @@ def done(path: Path) -> bool:
 def summarize(path: Path, meta: dict, seconds: float) -> dict:
     ck = torch.load(path, map_location="cpu", weights_only=False)
     out = dict(meta)
+    widths = ck.get("final_widths") or ck.get("discovered_widths")
+    for key, val in (("final_widths", widths), ("target_params", ck.get("target_params")),
+                     ("budget_met", ck.get("budget_met")), ("newborn_stats", ck.get("newborn_stats"))):
+        if val is not None:
+            out[key] = val
+    js = path.with_suffix(".json")
+    if js.exists():  # a driver that writes its own record there (bench/prune_baseline.py): keep it
+        try:
+            prior = json.loads(js.read_text(encoding="utf-8"))
+            if "kind" not in prior:
+                out["driver_record"] = {k: v for k, v in prior.items() if k not in ("environment",)}
+        except Exception:
+            pass
     out.update({
         "best_val_acc": float(ck.get("best_val_acc", ck.get("val_acc", float("nan")))),
         "final_val_acc": ck.get("final_val_acc"),
