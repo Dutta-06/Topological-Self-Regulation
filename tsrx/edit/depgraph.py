@@ -23,6 +23,14 @@ criteria are (`global_pruning=True`; `local` prunes every group by the same
 ratio instead). Iteration is by torch-pruning's own step schedule: each step
 removes `step_fraction` of the initial channel count, importance recomputed.
 
+Isomorphic Pruning (Fang et al., ECCV 2024) is the same library with one
+switch (`isomorphic=True`): groups are sorted into classes with the same
+dependency pattern and ranked only against their own class, every class pruned
+by the same ratio, instead of one global ranking across unlike structures. It
+is run here with the group-magnitude importance above or with the library's
+group-Taylor importance (`importance="taylor"`, gradients re-accumulated by
+`grad_fn` before every step). Plastic set, floor and exact target are unchanged.
+
 `depgraph_group_report` checks, before anything is pruned, that DepGraph's
 groups and TSR-X's coupling groups agree on the plastic set: the same producer
 modules, grouped the same way. The driver refuses to run a cell where they do
@@ -103,6 +111,9 @@ def prune_depgraph_to_target(
     global_pruning: bool = True,
     p: int = 2,
     log: Optional[Callable] = None,
+    isomorphic: bool = False,
+    importance: str = "magnitude",
+    grad_fn: Optional[Callable[[nn.Module], None]] = None,
 ) -> Tuple[List[dict], Dict[int, IndexBundle]]:
     """Prune `model` in place with DepGraph until deployed_params <= target.
 
@@ -110,6 +121,11 @@ def prune_depgraph_to_target(
     it fixes the ignored layers, the per-channel cost used to trim the final
     group, and the tap each event is attributed to. Returns (events, bundles
     re-traced on the pruned model), one event per pruned group.
+
+    `isomorphic` ranks within classes of structurally identical groups (ECCV
+    2024). `importance="taylor"` uses the library's GroupTaylorImportance and
+    needs `grad_fn(model)`, which must leave fresh loss gradients on the
+    model's parameters; it is called before every pruning step.
     """
     tp = _require_tp()
     report = depgraph_group_report(model, example, bundles)
@@ -118,13 +134,20 @@ def prune_depgraph_to_target(
 
     allowed = producer_modules(bundles)
     name_of = {m: n for n, m in model.named_modules()}
-    importance = tp.importance.GroupMagnitudeImportance(p=p, group_reduction="mean", normalizer="mean")
+    if importance == "magnitude":
+        importance = tp.importance.GroupMagnitudeImportance(p=p, group_reduction="mean", normalizer="mean")
+    elif importance == "taylor":
+        if grad_fn is None:
+            raise ValueError("importance='taylor' needs grad_fn")
+        importance = tp.importance.GroupTaylorImportance(group_reduction="mean", normalizer="mean")
+    else:
+        raise ValueError(f"unknown importance {importance!r}")
     max_ratio = 0.95
     steps = max(1, math.ceil(max_ratio / step_fraction))
     pruner = tp.pruner.MetaPruner(
         model.eval(), example, importance=importance, global_pruning=global_pruning,
         pruning_ratio=max_ratio, iterative_steps=steps, max_pruning_ratio=1.0,
-        ignored_layers=ignored_layers(model, bundles),
+        ignored_layers=ignored_layers(model, bundles), isomorphic=isomorphic,
     )
 
     events: List[dict] = []
@@ -135,6 +158,9 @@ def prune_depgraph_to_target(
         if step > steps:
             raise RuntimeError(f"DepGraph schedule exhausted at {deployed_params(model):,} params "
                                f"(target {target:,}); every group is at its floor")
+        if grad_fn is not None:
+            grad_fn(model)
+            model.eval()
         for group in pruner.step(interactive=True):
             current = deployed_params(model)
             if current <= target:

@@ -35,7 +35,10 @@ SERIES = [
     ("taylor_scratch", "Taylor", "#00b894", "^"),
     ("l1_scratch", "ℓ1", "#f2a600", "D"),
     ("randw", "random widths", "#ee7fac", "v"),
+    ("hesso", "HESSO", "#008a17", "P"),
+    ("isotaylor_scratch", "Isomorphic", "#6a4ce2", "X"),
 ]
+# Seven lines converge in one panel; --series picks the ones a figure is about.
 INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 CELL_NAMES = {"resnet18_cifar100": "ResNet-18 / CIFAR-100", "mobilenetv2_cifar100": "MobileNetV2 / CIFAR-100",
               "vgg16bn_cifar100": "VGG-16 / CIFAR-100"}
@@ -68,6 +71,8 @@ def main():
     ap.add_argument("--also", nargs="*", default=[], metavar="FOLDER:PCT")
     ap.add_argument("--metric", choices=["best", "final"], default="best")
     ap.add_argument("--cells", nargs="*", default=None)
+    ap.add_argument("--series", nargs="*", default=None, choices=[k for k, *_ in SERIES],
+                    help="methods to draw (default: every one with data); colours stay fixed per method")
     ap.add_argument("--out", default=str(ROOT / "paper" / "figures" / "frontier.pdf"))
     args = ap.parse_args()
     data = collect(Path(args.root), args.also, args.metric)
@@ -87,6 +92,8 @@ def main():
         ax.axhline(0, color=MUTED, lw=1.5, ls=(0, (6, 4)), zorder=1)
         offsets = {key: (i - (len(SERIES) - 1) / 2) * 0.9 for i, (key, *_) in enumerate(SERIES)}
         for key, label, colour, marker in SERIES:
+            if args.series and key not in args.series:
+                continue
             xs, ys, es = [], [], []
             for b in budgets:
                 runs = data[cell][b]
@@ -118,11 +125,11 @@ def main():
     last.annotate("uniform\nwidths", xy=(1.0, 0), xycoords=("axes fraction", "data"), xytext=(4, 0),
                   textcoords="offset points", ha="left", va="center", fontsize=8, color=MUTED,
                   annotation_clip=False)
-    fig.legend(handles.values(), handles.keys(), loc="upper center", ncol=len(handles), frameon=False,
+    fig.legend(handles.values(), handles.keys(), loc="upper center", ncol=min(len(handles), 4), frameon=False,
                fontsize=8, handlelength=2.2, columnspacing=1.4, bbox_to_anchor=(0.5, 1.0))
     fig.text(0.995, 0.005, f"mean ± s.d. of same-seed differences, up to {max_n} seeds; all networks retrained "
              f"from scratch", ha="right", va="bottom", fontsize=6.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 0.93, 0.92))
+    fig.tight_layout(rect=(0, 0.03, 0.93, 0.92 if len(handles) <= 4 else 0.86))
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=300)

@@ -48,3 +48,6 @@ results/logs/
 *.err
 
 
+
+# Vendored copies of libraries that cannot share an environment (bench/train_hesso.py)
+third_party/

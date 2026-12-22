@@ -24,6 +24,9 @@ Criteria: l1 (Li et al., 2017), bnscale (Liu et al., 2017), taylor (Molchanov
 et al., 2017, via the paper's own first-order saliency), and depgraph (Fang et
 al., 2023): the DepGraph library itself, run through torch-pruning on the same
 plastic set, width floor and target (tsrx/edit/depgraph.py; no sparse learning).
+isomorphic / isomorphic_taylor are Isomorphic Pruning (Fang et al., ECCV 2024):
+the same library ranking only within classes of structurally identical groups,
+with group-magnitude or group-Taylor importance.
 
 Usage:
     python -m bench.prune_baseline --arch resnet18 --dataset cifar100 \
@@ -55,7 +58,8 @@ TARGETS = ROOT / "bench" / "pruning_targets.json"
 # arch name used by build_model -> key used in results/ filenames
 ARCH_KEY = {"resnet18": "resnet18", "vgg16_bn": "vgg16bn",
             "mobilenet_v2": "mobilenetv2", "efficientnet_b0": "efficientnet_b0"}
-CRITERIA = ("l1", "bnscale", "taylor", "depgraph")
+CRITERIA = ("l1", "bnscale", "taylor", "depgraph", "isomorphic", "isomorphic_taylor")
+LIBRARY_CRITERIA = ("depgraph", "isomorphic", "isomorphic_taylor")   # removal done by torch-pruning
 MODES = ("finetune", "scratch")
 
 
@@ -233,7 +237,8 @@ def main() -> None:
     ap.add_argument("--taylor-batches", type=int, default=50)
     ap.add_argument("--round-fraction", type=float, default=0.05)
     ap.add_argument("--depgraph-step", type=float, default=0.005,
-                    help="depgraph: fraction of the initial channel count removed per torch-pruning step")
+                    help="depgraph / isomorphic: fraction of the initial channel count removed per torch-pruning "
+                         "step (isomorphic_taylor defaults to 0.02: it re-accumulates gradients every step)")
     ap.add_argument("--depgraph-local", action="store_true",
                     help="depgraph: prune every group by the same ratio instead of ranking globally")
     ap.add_argument("--epochs", type=int, default=None, help="default 40 (finetune) / 100 (scratch)")
@@ -292,7 +297,7 @@ def main() -> None:
     bundles = editable_bundles(model.cpu(), example)
     reference_widths = {t: b.size for t, b in bundles.items()}
     model.to(args.device)
-    if args.criterion == "taylor":
+    if args.criterion in ("taylor", "isomorphic_taylor"):
         def loss_of(m, batch):
             x, y = batch
             x, y = x.to(args.device), y.to(args.device)
@@ -301,21 +306,47 @@ def main() -> None:
             return nn.functional.cross_entropy(m(x), y)
         importance_fn = make_importance_taylor(lambda: iter(train_loader), loss_of, args.taylor_batches)
     else:
-        importance_fn = {"l1": importance_l1, "bnscale": importance_bnscale, "depgraph": None}[args.criterion]
+        importance_fn = {"l1": importance_l1, "bnscale": importance_bnscale}.get(args.criterion)
     criterion_details = None
     t0 = time.time()
-    if args.criterion == "depgraph":
+    if args.criterion in LIBRARY_CRITERIA:
         # The DepGraph library does the removal; the plastic set, floor and target are ours.
         import torch_pruning
         from tsrx.edit.depgraph import prune_depgraph_to_target
-        model.cpu()
+        use_taylor = args.criterion == "isomorphic_taylor"
+        grad_fn = None
+        if use_taylor:
+            # group-Taylor importance reads loss gradients, so this one prunes on the training
+            # device; gradients are re-accumulated over --taylor-batches before every step
+            def grad_fn(m):
+                m.train()
+                m.zero_grad(set_to_none=True)
+                it = iter(train_loader)
+                for _ in range(args.taylor_batches):
+                    try:
+                        batch = next(it)
+                    except StopIteration:
+                        break
+                    loss_of(m, batch).backward()
+            prune_example = example.to(args.device)
+        else:
+            model.cpu()
+            prune_example = example
+        step_fraction = args.depgraph_step if not use_taylor or args.depgraph_step != 0.005 else 0.02
         events, bundles = prune_depgraph_to_target(
-            model, example, bundles, target, min_width=args.min_width,
-            step_fraction=args.depgraph_step, global_pruning=not args.depgraph_local, log=print)
+            model, prune_example, bundles, target, min_width=args.min_width,
+            step_fraction=step_fraction, global_pruning=not args.depgraph_local, log=print,
+            isomorphic=args.criterion != "depgraph", importance="taylor" if use_taylor else "magnitude",
+            grad_fn=grad_fn)
+        model.cpu()
+        bundles = editable_bundles(model, example)
         criterion_details = {
             "library": "torch-pruning", "version": torch_pruning.__version__,
-            "importance": "GroupMagnitudeImportance(p=2, group_reduction=mean, normalizer=mean)",
-            "global_pruning": not args.depgraph_local, "step_fraction": args.depgraph_step,
+            "importance": ("GroupTaylorImportance(group_reduction=mean, normalizer=mean)" if use_taylor else
+                           "GroupMagnitudeImportance(p=2, group_reduction=mean, normalizer=mean)"),
+            "isomorphic": args.criterion != "depgraph",
+            "global_pruning": not args.depgraph_local, "step_fraction": step_fraction,
+            "taylor_batches_per_step": args.taylor_batches if use_taylor else None,
             "sparse_learning": False,
         }
     else:

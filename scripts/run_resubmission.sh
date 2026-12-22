@@ -2,7 +2,7 @@
 # Post-review experiments, in the order their answers are needed. Every job is
 # resumable, so the script can be stopped and rerun; finished jobs are skipped.
 #
-#   bash scripts/run_resubmission.sh              # all stages
+#   bash scripts/run_resubmission.sh              # all stages (tables, stage 5, run last)
 #   STAGES="1 3" bash scripts/run_resubmission.sh
 #   CONC=6 WORKERS=6 SEEDS="42 43 44" bash scripts/run_resubmission.sh
 #
@@ -16,7 +16,7 @@ PY=${PY:-python}
 CONC=${CONC:-4}
 WORKERS=${WORKERS:-4}
 SEEDS=${SEEDS:-"42 43 44"}
-STAGES=${STAGES:-"1 2 3 4 5"}
+STAGES=${STAGES:-"1 2 3 4 6 5"}
 DATA=${DATA:-./data}
 has() { [[ " $STAGES " == *" $1 "* ]]; }
 
@@ -61,6 +61,17 @@ if has 4; then
     $PY scripts/run_c2_from.py --specs results/sweep/specs/match/*/*.json \
         --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
   fi
+fi
+
+if has 6; then
+  echo "=== 6. recent baselines at the sweep budgets: HESSO (2024) and Isomorphic Pruning (ECCV 2024) ==="
+  if [ ! -d third_party/oto3 ]; then
+    echo "  HESSO needs only_train_once 3.x in its own folder; installing it there"
+    $PY -m pip install -q --target third_party/oto3 --no-deps only_train_once==3.0.1 || true
+    $PY -m pip install -q onnx pydot graphviz torch-pruning || true
+  fi
+  $PY scripts/run_budget_sweep.py --seeds $SEEDS --arms ref hesso isotaylor_scratch \
+      --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
 fi
 
 if has 5; then

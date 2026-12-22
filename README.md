@@ -114,6 +114,11 @@ python -m bench.train_tsrx --arch resnet18 --dataset cifar100 --growth free \
     --epochs 100 --out results/tsrx/resnet18_cifar100_free.pt
 python scripts/make_width_controls.py --match results/ablations/*/free_s*.json   # controls at that size
 
+# Recent baselines at a matched count: HESSO (2024; only_train_once 3.x, kept in third_party/oto3)
+# and Isomorphic Pruning (ECCV 2024; torch-pruning), both through the sweep runner
+pip install --target third_party/oto3 --no-deps only_train_once==3.0.1 && pip install onnx pydot graphviz
+python scripts/run_budget_sweep.py --arms ref hesso isotaylor_scratch
+
 # Everything above, in order, on one GPU (resumable)
 CONC=4 bash scripts/run_resubmission.sh
 

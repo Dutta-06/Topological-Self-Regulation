@@ -10,6 +10,10 @@ For every cell, seed and budget ratio b, at the count int(dense * b):
   nobank          bank-free removal-only TSR, one run          online + C2
   calibrated      TSR with calibrated growth (optional arm)    online + C2
   oto             OTOv2 / DHSPG, one run (ResNet-18, VGG-16)   online + C2
+  hesso           HESSO (2024, OTO library 3.x), one run       online + C2
+  isotaylor_scratch   Isomorphic Pruning (ECCV 2024), group-Taylor importance,
+                      pruned from the dense reference, widths retrained      C2
+  isomorphic_scratch  the same with group-magnitude importance              C2
   l1_scratch      l1-pruned from the dense reference, widths retrained   C2
   taylor_scratch  Taylor-pruned from the dense reference, widths retrained   C2
   uniform         every editable group scaled by one factor              C2
@@ -50,11 +54,13 @@ ONLINE = {  # arm -> extra bench.train_tsrx arguments
     "nobank": ["--growth", "off", "--k", "0"],
     "calibrated": ["--growth", "calibrated"],
 }
-PRUNED = {"l1_scratch": "l1", "taylor_scratch": "taylor"}
+PRUNED = {"l1_scratch": "l1", "taylor_scratch": "taylor",
+          "isotaylor_scratch": "isomorphic_taylor", "isomorphic_scratch": "isomorphic"}
 CONTROLS = ("uniform", "randw")
 OTO_ARCHS = ("resnet18", "vgg16_bn")
 OTO_DATASETS = ("cifar10", "cifar100")
-ALL_ARMS = ["ref"] + list(ONLINE) + ["oto"] + list(PRUNED) + list(CONTROLS)
+HESSO_ARCHS = ("resnet18", "vgg16_bn", "mobilenet_v2")
+ALL_ARMS = ["ref"] + list(ONLINE) + ["oto", "hesso"] + list(PRUNED) + list(CONTROLS)
 
 
 def dense_count(arch: str, ds: str) -> int:
@@ -116,6 +122,13 @@ def build(args):
                                 "--budget-ratio", str(b), "--out", str(disc)] + common,
                          dict(meta0, arm="oto", kind="online")),
                         c2_job("oto", disc)])
+                if "hesso" in args.arms and arch in HESSO_ARCHS and ds in OTO_DATASETS:
+                    disc = cdir / f"hesso_s{seed}.pt"
+                    chains.append([
+                        (disc, [py, "-m", "bench.train_hesso", "--arch", arch, "--dataset", ds, "--seed", str(seed),
+                                "--budget-ratio", str(b), "--out", str(disc)] + common,
+                         dict(meta0, arm="hesso", kind="online")),
+                        c2_job("hesso", disc)])
                 for arm in [a for a in args.arms if a in PRUNED]:
                     out = cdir / f"{arm}_c2_s{seed}.pt"
                     chains.append([(out, [py, "-m", "bench.prune_baseline", "--arch", arch, "--dataset", ds,

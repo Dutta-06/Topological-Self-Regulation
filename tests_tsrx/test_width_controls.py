@@ -119,6 +119,15 @@ def test_sweep_chains_cover_every_arm_at_every_budget(tmp_path):
     assert cmd[cmd.index("--target-params") + 1] == str(int(dense * 0.3))
     assert cmd[cmd.index("--reference") + 1].endswith("ref/resnet18_cifar100/ref_s42.pt")
     assert meta["kind"] == "c2" and meta["budget_ratio"] == 0.3
+    # the recent baselines: HESSO as a one-run arm on both cells, Isomorphic Pruning from the reference
+    refs2, chains2 = rs.build(_args(tmp_path, budgets=[0.5], seeds=[42], arms=["hesso", "isotaylor_scratch"]))
+    names = {str(j[0].relative_to(tmp_path / "sweep")): j for c in chains2 for j in c}
+    for cell in ("resnet18_cifar100", "mobilenetv2_cifar100"):
+        assert f"b50/{cell}/hesso_s42.pt" in names and f"b50/{cell}/hesso_c2_s42.pt" in names
+        cmd = names[f"b50/{cell}/isotaylor_scratch_c2_s42.pt"][1]
+        assert cmd[cmd.index("--criterion") + 1] == "isomorphic_taylor" and "--reference" in cmd
+    assert names["b50/resnet18_cifar100/hesso_s42.pt"][1][2] == "bench.train_hesso"
+    assert len(refs2) == 2                                            # the pruned arm needs the dense references
     # a discovery run and its retrain are one chain, in that order
     chain = next(c for c in chains if c[0][0].name == "nobank_s42.pt" and "b30" in str(c[0][0]))
     assert [j[0].name for j in chain] == ["nobank_s42.pt", "nobank_c2_s42.pt"]

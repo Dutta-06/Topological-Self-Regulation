@@ -19,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ROWS = [("ref", "ref"), ("nobank", "online"), ("nobank", "c2"), ("calibrated", "online"), ("calibrated", "c2"),
-        ("oto", "online"), ("oto", "c2"), ("l1_scratch", "c2"), ("taylor_scratch", "c2"),
+        ("oto", "online"), ("oto", "c2"), ("hesso", "online"), ("hesso", "c2"),
+        ("l1_scratch", "c2"), ("taylor_scratch", "c2"), ("isotaylor_scratch", "c2"), ("isomorphic_scratch", "c2"),
         ("uniform", "c2"), ("randw", "c2")]
 PAIRS = [  # (a, b, question answered by a - b); both read as (arm, kind)
     (("uniform", "c2"), ("ref", "ref"), "what the budget costs with no allocation at all"),
@@ -29,10 +30,15 @@ PAIRS = [  # (a, b, question answered by a - b); both read as (arm, kind)
     (("oto", "c2"), ("uniform", "c2"), "is OTOv2's allocation better than uniform?"),
     (("l1_scratch", "c2"), ("uniform", "c2"), "is l1's allocation better than uniform?"),
     (("taylor_scratch", "c2"), ("uniform", "c2"), "is Taylor's allocation better than uniform?"),
+    (("hesso", "c2"), ("uniform", "c2"), "is HESSO's allocation better than uniform?"),
+    (("isotaylor_scratch", "c2"), ("uniform", "c2"), "is Isomorphic Pruning's allocation better than uniform?"),
     (("nobank", "c2"), ("oto", "c2"), "TSR's allocation vs OTOv2's"),
+    (("nobank", "c2"), ("hesso", "c2"), "TSR's allocation vs HESSO's"),
+    (("nobank", "c2"), ("isotaylor_scratch", "c2"), "TSR's allocation vs Isomorphic Pruning's"),
     (("nobank", "c2"), ("taylor_scratch", "c2"), "TSR's allocation vs Taylor's"),
     (("nobank", "online"), ("nobank", "c2"), "does training while shrinking beat retraining the result?"),
     (("nobank", "online"), ("oto", "online"), "one-run TSR vs one-run OTOv2"),
+    (("nobank", "online"), ("hesso", "online"), "one-run TSR vs one-run HESSO"),
     (("calibrated", "c2"), ("nobank", "c2"), "does calibrated growth improve the allocation?"),
     (("calibrated", "online"), ("nobank", "online"), "does calibrated growth improve the one-run network?"),
 ]
