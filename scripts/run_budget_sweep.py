@@ -33,6 +33,7 @@ Examples:
     python scripts/run_budget_sweep.py --dry-run
     python scripts/run_budget_sweep.py --budgets 0.5 --seeds 42 --gpus 0 1
     python scripts/run_budget_sweep.py --arms uniform randw --ref-root results/ablations
+    python scripts/run_budget_sweep.py --cells resnet50/imagenet100 --seeds 42 --budgets 0.5   # larger scale
     python scripts/eval_budget_sweep.py
 """
 
@@ -59,7 +60,8 @@ PRUNED = {"l1_scratch": "l1", "taylor_scratch": "taylor",
 CONTROLS = ("uniform", "randw")
 OTO_ARCHS = ("resnet18", "vgg16_bn")
 OTO_DATASETS = ("cifar10", "cifar100")
-HESSO_ARCHS = ("resnet18", "vgg16_bn", "mobilenet_v2")
+HESSO_ARCHS = ("resnet18", "resnet50", "vgg16_bn", "mobilenet_v2")
+HESSO_DATASETS = ("cifar10", "cifar100", "imagenet100")
 ALL_ARMS = ["ref"] + list(ONLINE) + ["oto", "hesso"] + list(PRUNED) + list(CONTROLS)
 
 
@@ -83,7 +85,7 @@ def find_ref(args, cell_key: str, seed: int) -> Path:
 def build(args):
     """(reference chains, all other chains). Seed-major, then budget, then cell."""
     py = sys.executable
-    common = ["--epochs", str(args.epochs), "--batch-size", "128",
+    common = ["--epochs", str(args.epochs), "--batch-size", str(getattr(args, "batch_size", 128)),
               "--num-workers", str(args.num_workers), "--data-root", args.data_root]
     ref_chains, chains = [], []
     for seed in args.seeds:
@@ -122,7 +124,7 @@ def build(args):
                                 "--budget-ratio", str(b), "--out", str(disc)] + common,
                          dict(meta0, arm="oto", kind="online")),
                         c2_job("oto", disc)])
-                if "hesso" in args.arms and arch in HESSO_ARCHS and ds in OTO_DATASETS:
+                if "hesso" in args.arms and arch in HESSO_ARCHS and ds in HESSO_DATASETS:
                     disc = cdir / f"hesso_s{seed}.pt"
                     chains.append([
                         (disc, [py, "-m", "bench.train_hesso", "--arch", arch, "--dataset", ds, "--seed", str(seed),
@@ -162,6 +164,7 @@ def main() -> None:
     ap.add_argument("--arms", nargs="*", choices=ALL_ARMS,
                     default=["ref", "nobank", "oto", "l1_scratch", "taylor_scratch", "uniform", "randw"])
     ap.add_argument("--epochs", type=int, default=100)
+    ap.add_argument("--batch-size", type=int, default=128, help="every arm of the sweep uses this batch size")
     ap.add_argument("--max-prunes-per-update", type=int, default=32,
                     help="forced removals per update (at most one per group, so 32 means every group). "
                          "With the released 4 the archived MobileNetV2 runs sat at the cap in 290 of 300 "

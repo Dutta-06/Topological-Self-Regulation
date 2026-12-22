@@ -72,7 +72,7 @@ def evaluate(model: nn.Module, loader, device: str, batch_tf: nn.Module = None, 
 
 def main():
     ap = argparse.ArgumentParser(description="TSR-X Dynamic Architecture Training")
-    ap.add_argument("--arch", choices=["resnet18", "vgg16_bn", "mobilenet_v2", "efficientnet_b0"], default="resnet18")
+    ap.add_argument("--arch", choices=["resnet18", "resnet50", "vgg16_bn", "mobilenet_v2", "efficientnet_b0"], default="resnet18")
     ap.add_argument("--dataset", choices=["cifar10", "cifar100", "tiny_imagenet", "tiny-imagenet", "imagenet100", "imagenet-100"], default="tiny_imagenet")
     ap.add_argument("--data-root", default="./data")
     ap.add_argument("--epochs", type=int, default=100)
@@ -227,7 +227,7 @@ def main():
         from bench.resize import resize_model_to_widths
         spec = json.loads(Path(args.init_widths).read_text(encoding="utf-8"))
         start_widths = spec.get("widths", spec)
-        in_hw = 64 if args.dataset in ("tiny_imagenet", "tiny-imagenet") else 32
+        in_hw = {"tiny_imagenet": 64, "tiny-imagenet": 64, "imagenet100": 224, "imagenet-100": 224}.get(args.dataset, 32)
         model = resize_model_to_widths(model, start_widths,
                                        torch.zeros(2, 3, in_hw, in_hw, device=args.device)).to(args.device)
         print(f"  Starting widths from {args.init_widths}: {start_widths}")

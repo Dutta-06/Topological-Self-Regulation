@@ -41,7 +41,7 @@ def evaluate(model, loader, device, batch_tf=None, use_amp=False) -> float:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--arch", choices=["resnet18", "vgg16_bn", "mobilenet_v2", "efficientnet_b0"], required=True)
+    ap.add_argument("--arch", choices=["resnet18", "resnet50", "vgg16_bn", "mobilenet_v2", "efficientnet_b0"], required=True)
     ap.add_argument("--dataset", choices=["cifar10", "cifar100", "tiny_imagenet", "tiny-imagenet", "imagenet100", "imagenet-100"], required=True)
     ap.add_argument("--data-root", default="./data")
     ap.add_argument("--epochs", type=int, default=200)

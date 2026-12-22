@@ -170,8 +170,8 @@ def budget_matched_hesso(opt, group_tap, bases, count, dense_params, target_para
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--arch", default="resnet18", choices=["resnet18", "vgg16_bn", "mobilenet_v2"])
-    ap.add_argument("--dataset", default="cifar100", choices=["cifar10", "cifar100"])
+    ap.add_argument("--arch", default="resnet18", choices=["resnet18", "resnet50", "vgg16_bn", "mobilenet_v2"])
+    ap.add_argument("--dataset", default="cifar100", choices=["cifar10", "cifar100", "imagenet100"])
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--epochs", type=int, default=100)
     ap.add_argument("--batch-size", type=int, default=128)
@@ -212,22 +212,27 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
 
     num_classes = 10 if args.dataset == "cifar10" else 100
-    loaders = get_cifar10_loaders if args.dataset == "cifar10" else get_cifar100_loaders
+    imagenet = args.dataset == "imagenet100"
+    hw = 224 if imagenet else 32
+    if imagenet:
+        from data.imagenet100 import get_imagenet100_loaders as loaders
+    else:
+        loaders = get_cifar10_loaders if args.dataset == "cifar10" else get_cifar100_loaders
     train_loader, val_loader = loaders(root=args.data_root, batch_size=args.batch_size, num_workers=args.num_workers)
     steps_per_epoch = len(train_loader)
     total_steps = args.max_steps or args.epochs * steps_per_epoch
 
     def builder():
-        return build_model(args.arch, num_classes, cifar_stem=True)
+        return build_model(args.arch, num_classes, cifar_stem=not imagenet)
 
-    ex = torch.randn(2, 3, 32, 32)
+    ex = torch.randn(2, 3, hw, hw)
     _, bases, bundles, dense, count = coupling_map(builder, ex)
     # only groups TSR may edit (a producer and a consumer) are offered to HESSO
     editable = {int(t): b for t, b in bundles.items() if b.size > 0 and b.producer_slots and b.consumer_slots}
     target = int(dense * args.budget_ratio)
 
     model = builder().to(args.device)
-    oto = OTO(model=model, dummy_input=torch.zeros(1, 3, 32, 32, device=args.device))
+    oto = OTO(model=model, dummy_input=torch.zeros(1, 3, hw, hw, device=args.device))
     start = max(1, int(args.start_pruning_frac * total_steps))
     pruning_steps = max(args.pruning_periods, int(args.pruning_frac * total_steps))
     opt = oto.hesso(variant="sgd", lr=args.lr, first_momentum=args.momentum, weight_decay=args.weight_decay,
@@ -281,6 +286,7 @@ def main():
            "best_val_acc": best, "final_val_acc": history[-1]["val_acc"] if history else None,
            "params": params, "baseline_params": dense, "target_params": target,
            "budget_met": params <= target,
+           "cifar_stem": not imagenet,
            "final_widths": widths, "removed_per_group": removed, "budget_match": opt.budget_log,
            "unmapped_groups": len(unmapped),
            "train_seconds": time.time() - t0, "history": history,

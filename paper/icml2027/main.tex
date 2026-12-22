@@ -27,6 +27,8 @@
 \usepackage{booktabs,array}
 \usepackage{graphicx}
 \usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{positioning}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
 \usepackage[hidelinks]{hyperref}
@@ -125,6 +127,13 @@ Answering Q3 fairly depends on how growth is decided. The natural first rule, wh
 \section{Method}
 \label{sec:method}
 
+\begin{figure*}[t]
+\centering
+\input{figures/method}
+\caption{\method{} at a glance. \textbf{(a)} A coupling group is every tensor axis that indexes the same channels. Removing a unit deletes it along all of them; a silent candidate can be opened into a unit without changing the function. \textbf{(b)} Every $K$ steps the parameter count is brought under a budget that falls and then holds; once under it, edits are exchanges. \textbf{(c)} A birth, with the removals that pay for it, is proposed on one batch, measured on a second and applied only if confirmed on a third.}
+\label{fig:method}
+\end{figure*}
+
 \begin{table}[t]
 \caption{Notation.}
 \label{tab:notation}
@@ -180,7 +189,7 @@ At an update with $C(\bm n)>B(t)$, groups are ordered by $\min_j s_j/\kappa_\ell
 
 \subsection{Measured growth and exchange}
 \label{sec:measured}
-When the network is within budget, growth is considered. \Cref{alg:update} gives the update; its parts are as follows.
+When the network is within budget, growth is considered (\cref{fig:method}c). \Cref{alg:update} gives the update; its parts are as follows.
 
 \textbf{Candidate features.} A dormant candidate receives no task gradient through its zero port, so its incoming weights would stay random. Before each update they are trained for a few normalised ascent steps on $\sum_c\norm{u_c}^2$, the GradMax objective \citep{evci2022gradmax}, keeping each row's norm.
 

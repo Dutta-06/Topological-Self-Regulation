@@ -28,7 +28,7 @@ from bench.models import build_model  # noqa: E402
 from bench.width_controls import (DATASETS, count_params, editable_widths, random_widths,  # noqa: E402
                                   uniform_widths)
 
-ARCH_KEY = {"resnet18": "resnet18", "vgg16_bn": "vgg16bn",
+ARCH_KEY = {"resnet18": "resnet18", "resnet50": "resnet50", "vgg16_bn": "vgg16bn",
             "mobilenet_v2": "mobilenetv2", "efficientnet_b0": "efficientnet_b0"}
 
 

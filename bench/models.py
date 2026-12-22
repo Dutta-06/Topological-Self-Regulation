@@ -27,6 +27,7 @@ import torchvision
 
 def build_model(arch: str, num_classes: int, cifar_stem: bool = True) -> nn.Module:
     fn = {"resnet18": torchvision.models.resnet18,
+          "resnet50": torchvision.models.resnet50,
           "vgg16_bn": torchvision.models.vgg16_bn,
           "mobilenet_v2": torchvision.models.mobilenet_v2,
           "efficientnet_b0": torchvision.models.efficientnet_b0}[arch]

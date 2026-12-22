@@ -303,3 +303,63 @@ def test_paper_tables_show_numbers_where_runs_exist_and_pending_elsewhere(tmp_pa
     assert r"\emph{vs removal only} & -- & $+0.67_{\pm 1.53}$\,(2/3) & \pending{}" in gr
     for text in (b85, fr, gr):
         assert text.count("{") == text.count("}")
+
+
+# ------------------------------------------------------------ larger scale
+
+def test_resnet50_bottlenecks_are_edited_exactly():
+    """The coupling engine on bottleneck blocks: 37 editable groups, silent
+    candidates, and growth / removal that the parameter count follows."""
+    import torch.nn.functional as F
+    from tsrx.edit.edits import materialize_candidate, prune_group_index
+    torch.manual_seed(0)
+    m = build_model("resnet50", 100, cifar_stem=False)
+    x = torch.randn(2, 3, 64, 64)
+    with torch.no_grad():
+        ref = m.eval()(x).clone()
+    dense = count_params(m)
+    bank = CandidateBank(m, build_all_bundles(discover_groups(trace_model(m, (x,))), m), k=2)
+    assert len(bank.handles) == 37 and not bank.skipped
+    assert sorted({h.base_size for h in bank.handles.values()}) == [64, 128, 256, 512, 1024, 2048]
+    with torch.no_grad():
+        assert torch.equal(m.eval()(x), ref)                          # candidates are silent
+    assert bank.deployed_params() == dense
+    m.train()
+    opt = torch.optim.SGD(m.parameters(), lr=0.05, momentum=0.9)
+    y = torch.randint(0, 100, (2,))
+    opt.zero_grad()
+    F.cross_entropy(m(x), y).backward()
+    trunk = max(bank.handles, key=lambda t: len({s.module_name for s in bank.handles[t].bundle.producer_slots}))
+    inner = min(bank.handles, key=lambda t: bank.handles[t].base_size)
+    for tap in (trunk, inner):                                        # a residual trunk and a block-internal group
+        h = bank.handles[tap]
+        width, before = h.base_size, bank.deployed_params()
+        info = materialize_candidate(bank, tap, 0, eps=1e-3, optimizer=opt)
+        assert set(info.values()) == {"grad"} and h.base_size == width + 1
+        grown = bank.deployed_params()
+        assert grown > before
+        prune_group_index(m, h.bundle, idx=0, optimizer=opt, bank=bank)
+        assert h.base_size == width and bank.deployed_params() == before
+    bank.zero_ports()
+    opt.zero_grad()
+    F.cross_entropy(m(x), y).backward()
+    opt.step()
+    assert torch.isfinite(m(x)).all()
+
+
+def test_sweep_builds_the_imagenet100_cell(tmp_path):
+    import scripts.run_budget_sweep as rs
+    args = _args(tmp_path, cells=["resnet50/imagenet100"], budgets=[0.5], seeds=[42], batch_size=128,
+                 arms=["ref", "nobank", "oto", "hesso", "taylor_scratch"])
+    refs, chains = rs.build(args)
+    jobs = {str(j[0].relative_to(tmp_path / "sweep")): j for c in chains for j in c}
+    cell = "b50/resnet50_imagenet100"
+    assert f"{cell}/hesso_s42.pt" in jobs and f"{cell}/nobank_c2_s42.pt" in jobs
+    assert not any("oto_" in k for k in jobs)                         # OTOv2's driver is CIFAR-only
+    cmd = jobs[f"{cell}/hesso_s42.pt"][1]
+    assert cmd[cmd.index("--dataset") + 1] == "imagenet100" and cmd[cmd.index("--arch") + 1] == "resnet50"
+    assert cmd[cmd.index("--batch-size") + 1] == "128"
+    dense = count_params(build_model("resnet50", 100, cifar_stem=False))
+    cmd = jobs[f"{cell}/taylor_scratch_c2_s42.pt"][1]
+    assert cmd[cmd.index("--target-params") + 1] == str(int(dense * 0.5))
+    assert len(refs) == 1

@@ -56,7 +56,7 @@ ROOT = Path(__file__).resolve().parent.parent
 TARGETS = ROOT / "bench" / "pruning_targets.json"
 
 # arch name used by build_model -> key used in results/ filenames
-ARCH_KEY = {"resnet18": "resnet18", "vgg16_bn": "vgg16bn",
+ARCH_KEY = {"resnet18": "resnet18", "resnet50": "resnet50", "vgg16_bn": "vgg16bn",
             "mobilenet_v2": "mobilenetv2", "efficientnet_b0": "efficientnet_b0"}
 CRITERIA = ("l1", "bnscale", "taylor", "depgraph", "isomorphic", "isomorphic_taylor")
 LIBRARY_CRITERIA = ("depgraph", "isomorphic", "isomorphic_taylor")   # removal done by torch-pruning

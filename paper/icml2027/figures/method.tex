@@ -1,0 +1,61 @@
+% Figure 1: what is edited, when, and how a birth is decided. \input inside a figure* environment.
+% Needs \usepackage{tikz} and \usetikzlibrary{positioning}.
+\definecolor{unit}{HTML}{257DE0}
+\definecolor{gone}{HTML}{F47230}
+\definecolor{cand}{HTML}{8A8A8A}
+\definecolor{ink}{HTML}{191919}
+\definecolor{soft}{HTML}{D9D9D9}
+\begin{tikzpicture}[font=\scriptsize, text=ink, >=stealth,
+    u/.style={circle, draw=unit, fill=unit!18, line width=0.7pt, minimum size=9pt, inner sep=0pt},
+    n/.style={circle, draw=soft!60!black, fill=soft!45, line width=0.5pt, minimum size=9pt, inner sep=0pt},
+    box/.style={draw=ink!55, rounded corners=2pt, line width=0.5pt, align=left, inner sep=3.5pt, text width=3.5cm},
+    lab/.style={font=\scriptsize, align=left, inner sep=1pt},
+    head/.style={font=\footnotesize\bfseries, anchor=west, inner sep=0pt}]
+
+% ------------------------------------------------------------ (a) what is edited
+\begin{scope}
+  \node[head] at (-0.2,4.05) {(a) One coupling group};
+  \foreach \i in {0,...,3} \node[n] (a\i) at (0.25+0.62*\i,3.35) {};
+  \foreach \i in {0,...,2} \node[u] (b\i) at (0.62*\i,1.95) {};
+  \node[circle, draw=gone, fill=gone!15, line width=0.7pt, minimum size=9pt, inner sep=0pt] (b3) at (1.86,1.95) {};
+  \node[circle, draw=cand, dashed, fill=white, line width=0.7pt, minimum size=9pt, inner sep=0pt] (b4) at (2.48,1.95) {};
+  \foreach \i in {0,...,3} \node[n] (c\i) at (0.25+0.62*\i,0.55) {};
+  \foreach \i in {0,...,3} \foreach \j in {0,...,4} \draw[soft, line width=0.3pt] (a\i) -- (b\j);
+  \foreach \j in {0,...,2} \foreach \i in {0,...,3} \draw[unit!70, line width=0.45pt] (b\j) -- (c\i);
+  \foreach \i in {0,...,3} \draw[gone, line width=0.45pt, densely dotted] (b3) -- (c\i);
+  \foreach \i in {0,...,3} \draw[cand, line width=0.45pt, dashed] (b4) -- (c\i);
+  \draw[gone, line width=0.9pt] (1.74,1.83) -- (1.98,2.07) (1.74,2.07) -- (1.98,1.83);
+  \node[lab, anchor=north] at (1.18,0.3) {the layers that read the group};
+  \node[lab, anchor=west, text width=2.55cm] at (3.0,2.95) {\textcolor{gone}{\textbf{Removal.}} The unit's weights, normalisation entries, port and momentum are deleted together.};
+  \node[lab, anchor=west, text width=2.55cm] at (3.0,1.2) {\textbf{\textcolor{cand}{Candidate.}} Its features are computed, but its \emph{port} (outgoing weights) is zero: nothing changes until it is opened.};
+\end{scope}
+
+% ------------------------------------------------------------ (b) when
+\begin{scope}[xshift=6.5cm]
+  \node[head] at (-0.45,4.05) {(b) Budget and updates};
+  \draw[->, ink!70, line width=0.5pt] (0,0.55) -- (4.1,0.55);
+  \node[lab, anchor=north east] at (4.1,0.45) {training step};
+  \draw[->, ink!70, line width=0.5pt] (0,0.55) -- (0,3.6);
+  \node[lab, rotate=90, anchor=south] at (-0.12,2.1) {parameters};
+  \draw[ink!60, dashed, line width=0.8pt] (0,3.2) -- (2.0,1.6) -- (3.95,1.6);
+  \draw[unit, line width=1pt] (0,3.2) -- (0.25,3.2) -- (0.25,3.0) -- (0.5,3.0) -- (0.5,2.8) -- (0.75,2.8) -- (0.75,2.6)
+      -- (1.0,2.6) -- (1.0,2.4) -- (1.25,2.4) -- (1.25,2.2) -- (1.5,2.2) -- (1.5,2.0) -- (1.75,2.0) -- (1.75,1.8)
+      -- (2.0,1.8) -- (2.0,1.58) -- (2.5,1.58) -- (2.5,1.52) -- (3.0,1.52) -- (3.0,1.58) -- (3.5,1.58) -- (3.5,1.54) -- (3.95,1.54);
+  \foreach \x in {0.25,0.5,...,3.75} \draw[ink!50, line width=0.3pt] (\x,0.55) -- (\x,0.64);
+  \draw[<->, ink!70, line width=0.4pt] (0.5,0.85) -- (0.75,0.85);
+  \node[lab, anchor=west] at (0.82,0.86) {$K$ steps};
+  \node[lab, anchor=south west] at (2.25,1.7) {budget $B(t)$};
+  \node[lab, anchor=south west, text width=2.0cm] at (1.3,2.75) {above the budget: forced removals};
+  \node[lab, anchor=north west, text width=1.9cm] at (2.1,1.38) {within it: measured exchanges};
+\end{scope}
+
+% ------------------------------------------------------------ (c) how a birth is decided
+\begin{scope}[xshift=11.6cm]
+  \node[head] at (-0.1,4.05) {(c) Deciding one birth};
+  \node[box, anchor=north west] (A) at (-0.1,3.75) {\textbf{Batch $A$} (training). Gradient $u_c$ at the closed port gives the direction.};
+  \node[box, below=3.2mm of A] (M) {\textbf{Batch $M$} (held out). Loss with the port opened along $-u_c$ and the paying units off: step $t^\star$, net change.};
+  \node[box, below=3.2mm of M] (S) {\textbf{Batch $S$} (held out). Apply only if $\bar d - z\,\mathrm{se} > \tau$.};
+  \draw[->, ink!70, line width=0.6pt] (A.south) -- (M.north);
+  \draw[->, ink!70, line width=0.6pt] (M.south) -- (S.north);
+\end{scope}
+\end{tikzpicture}

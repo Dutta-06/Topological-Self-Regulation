@@ -74,6 +74,15 @@ if has 6; then
       --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
 fi
 
+if has 7; then
+  # Opt-in (not in the default STAGES): the larger-scale cell. ResNet-50 at 224 px on ImageNet-100,
+  # one seed, 9 full training runs per budget. OTOv2 has no driver for it; HESSO does.
+  echo "=== 7. larger scale: ResNet-50 on ImageNet-100 ==="
+  $PY scripts/run_budget_sweep.py --cells resnet50/imagenet100 --seeds ${IN100_SEEDS:-42} \
+      --budgets ${IN100_BUDGETS:-0.5} --arms ref nobank hesso taylor_scratch isotaylor_scratch uniform randw \
+      --concurrent "${IN100_CONC:-2}" --num-workers "${IN100_WORKERS:-8}" --data-root "$DATA"
+fi
+
 if has 5; then
   echo "=== 5. tables ==="
   $PY scripts/eval_ablations.py --metric final --markdown reports/ABLATIONS_WITH_CONTROLS.md > /dev/null
