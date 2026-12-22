@@ -34,3 +34,17 @@ data/*.txt
 data/*.txt.gz
 .DS_Store
 
+# LaTeX build artifacts and archives
+paper/*.aux
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/overleaf.zip
+
+# Interrupted runs and raw logs
+results/ablations/_interrupted/
+results/logs/
+*.err
+
+
