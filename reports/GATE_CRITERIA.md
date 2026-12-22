@@ -4,6 +4,9 @@ Fixed on 22 December 2026, in the commit that adds this file. At that commit the
 result from the budget sweep, the width controls, measured growth or the budget-free runs:
 `python scripts/gate_report.py` shows every comparison below as PENDING.
 
+Accepted as written by the project owner on 22 December 2026, in answer to whether to accept these
+thresholds before looking at any sweep or growth result.
+
 The gate is read on 5 January 2027. It decides which paper the experiments support. Nothing here may be
 changed after a result it concerns has been seen (section 7).
 
