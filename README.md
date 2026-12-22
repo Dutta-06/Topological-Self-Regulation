@@ -137,3 +137,5 @@ python -m analysis.paper_tables --knee-on val
 - Growth ablations, OTOv2 & stability: [reports/ABLATIONS.md](reports/ABLATIONS.md)
 - Hyperparameter sensitivity: [reports/SENSITIVITY.md](reports/SENSITIVITY.md)
 - Training compute (FLOPs): [reports/TRAINING_COMPUTE.md](reports/TRAINING_COMPUTE.md)
+- Decision gate for the resubmission, fixed before the results: [reports/GATE_CRITERIA.md](reports/GATE_CRITERIA.md) (`python scripts/gate_report.py`)
+- ICML 2027 draft: [paper/icml2027/main.tex](paper/icml2027/main.tex)
