@@ -48,14 +48,15 @@
 \newcommand{\ip}[2]{\langle #1,#2\rangle}
 \newcommand{\inputtable}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}{\pending{run scripts/make\_paper\_tables.py}}}
 
-% Working title. Alternatives kept here until one is chosen:
-%   "Where Should the Channels Go? Budgeted Width Allocation with Measured Edits"
-%   "Does Growth Help Width Allocation? A Controlled Study"                    (if growth does not help)
-%   "Measured Width Reallocation During Training"
+% The method's name is fixed: Topological Self-Regulation (TSR). Working titles carry it;
+% subtitle alternatives kept here until one is chosen:
+%   "... : Budgeted Width Allocation with Measured Edits"
+%   "... : Does Growth Help Width Allocation? A Controlled Study"   (if growth does not help)
+%   "... : Measured Width Reallocation During Training"
 \ifgrowthhelps
-  \newcommand{\papertitle}{Measured Width Reallocation During Training}
+  \newcommand{\papertitle}{Topological Self-Regulation: Measured Width Reallocation During Training}
 \else
-  \newcommand{\papertitle}{Where Should the Channels Go? Budgeted Width Allocation with Measured Edits}
+  \newcommand{\papertitle}{Topological Self-Regulation: Budgeted Width Allocation with Measured Edits}
 \fi
 
 \begin{document}
@@ -80,7 +81,7 @@
 \fi
 
 \begin{abstract}
-Methods that change layer widths during training are usually judged at one mild parameter budget against the dense network. There, a method that places channels well cannot be told apart from a network that simply tolerates being thinned. We ask the question directly: under a cap on total parameters, does choosing where the channels go beat not choosing? We study \method{}, a controller that edits the channel count of every layer of a fixed architecture while it trains. A coupling engine makes each edit exact across residual connections, depthwise convolutions, normalisation state and optimizer moments, in both directions: units can be removed, and silent candidate units can be opened without changing the function the network computes. Edits are decided by measurement, not by comparing gradient norms: the loss change of a proposed edit is read on data withheld from the weights, and the edit is accepted only if a confidence bound on a further held-out batch, which played no part in choosing it, clears a threshold, which gives every accepted edit a stated false-acceptance rate. We compare against uniform and random widths at parameter counts matched to within 0.03\%, and against five pruning methods, from 85\% down to 30\% of the dense count.
+Methods that change layer widths during training are usually judged at one mild parameter budget against the dense network. There, a method that places channels well cannot be told apart from a network that simply tolerates being thinned. We ask the question directly: under a cap on total parameters, does choosing where the channels go beat not choosing? We study Topological Self-Regulation (\method{}), a controller that edits the channel count of every layer of a fixed architecture while it trains. A coupling engine makes each edit exact across residual connections, depthwise convolutions, normalisation state and optimizer moments, in both directions: units can be removed, and silent candidate units can be opened without changing the function the network computes. Edits are decided by measurement, not by comparing gradient norms: the loss change of a proposed edit is read on data withheld from the weights, and the edit is accepted only if a confidence bound on a further held-out batch, which played no part in choosing it, clears a threshold, which gives every accepted edit a stated false-acceptance rate. We compare against uniform and random widths at parameter counts matched to within 0.03\%, and against five pruning methods, from 85\% down to 30\% of the dense count.
 \ifgrowthhelps
 \pending{headline if growth helps: where and by how much measured growth improves on removal alone; where the allocation beats uniform.}
 \else
@@ -91,7 +92,7 @@ Methods that change layer widths during training are usually judged at one mild 
 \section{Introduction}
 \label{sec:intro}
 
-This paper is about changing the number of channels in each layer of a fixed architecture while the network trains, under a cap on its total parameter count. Every $K$ optimizer steps a controller removes channels where they matter least and, optionally, adds channels where they are measured to help; at the end the network is an ordinary dense one with new widths and no masks. We call the controller \method{} (training-time structural reallocation).
+This paper is about changing the number of channels in each layer of a fixed architecture while the network trains, under a cap on its total parameter count. Every $K$ optimizer steps a controller removes channels where they matter least and, optionally, adds channels where they are measured to help; at the end the network is an ordinary dense one with new widths and no masks. We call the controller Topological Self-Regulation (\method{}). The name refers to the signal it grows by: the sensitivity of the loss to adding a unit that is not yet there, which shape optimisation calls a topological derivative \citep{sokolowski1999topological,novotny2012topological}.
 
 Widths are normally fixed before training by convention, such as doubling the channel count at each downsampling stage. Structured pruning revises them afterwards, starting from a trained network \citep{li2016pruning,molchanov2017pruning,10204583}; a more recent line does so within a single training run \citep{chen2023otov2,chen2024hesso,lasby2024dynamic}, and growing methods add units instead of removing them \citep{evci2022gradmax,yuan2023accelerated}. A controller that can do both could, in principle, move capacity from where it is idle to where it is short.
 
@@ -168,7 +169,7 @@ The network is traced symbolically and channel axes are merged by union--find: a
 
 \emph{Removal} deletes one index along every such axis: producer rows, normalisation weights and running statistics, consumer columns, and the corresponding entries of the optimizer's momentum buffers.
 
-\emph{Growth} needs a unit to add. Each editable group carries $k$ \emph{candidates}: extra units whose incoming weights exist but whose port is held at zero, so they compute features that nothing reads. Opening a candidate means writing a nonzero port, after which it is an ordinary unit and a fresh candidate takes its slot. Because the port starts at zero the network's function is unchanged until it is opened (\cref{lem:silent}); ports are reset to zero after every optimizer step so candidates stay silent. The construction requires that no normaliser pools statistics across the edited axis, which holds for BatchNorm and fails for LayerNorm over the feature axis; such groups are left fixed.
+\emph{Growth} needs a unit to add. Each editable group carries $k$ \emph{candidates}: extra units whose incoming weights exist but whose port is held at zero, so they compute features that nothing reads. Opening a candidate means writing a nonzero port, after which it is an ordinary unit and a fresh candidate takes its slot. Because the port starts at zero the network's function is unchanged until it is opened (\cref{lem:silent}); ports are reset to zero after every optimizer step so candidates stay silent. The loss gradient at such a closed port, $u_c$, is the topological derivative the method is named for: it is the first-order effect of adjoining the unit, read from the ordinary backward pass before the unit exists. The construction requires that no normaliser pools statistics across the edited axis, which holds for BatchNorm and fails for LayerNorm over the feature axis; such groups are left fixed.
 
 The parameter count $C(\bm n)$ is always computed from real tensor extents with candidates excluded. $\kappa_\ell$, the change in $C$ from one unit of group $\ell$, depends on the current widths of its neighbours.
 
