@@ -46,6 +46,8 @@
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\norm}[1]{\lVert #1\rVert}
 \newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\computenote}{}% where the training-time table's numbers come from
+\IfFileExists{tables/compute_note.tex}{\input{tables/compute_note}}{}
 \newcommand{\inputtable}[1]{\IfFileExists{tables/#1.tex}{\input{tables/#1}}{\pending{run scripts/make\_paper\_tables.py}}}
 
 % The method's name is fixed: Topological Self-Regulation (TSR). Working titles carry it;
@@ -276,7 +278,7 @@ The certificate concerns the loss at the current weights, immediately after the 
 \label{sec:experiments}
 
 \subsection{Protocol}
-\textbf{Networks, data, recipe.} ResNet-18, VGG-16 with batch normalisation, and MobileNetV2 \citep{he2016deep,simonyan2014very,sandler2018mobilenetv2} on CIFAR-100 \citep{krizhevsky2009learning}: a residual, a plain and a depthwise design. Every network in every arm is trained for 100 epochs with SGD (Nesterov momentum 0.9, learning rate 0.1 with cosine decay, weight decay $5\times10^{-4}$, batch 128, mixed precision); OTOv2 and HESSO use their own optimizers at the same learning rate, schedule, momentum and weight decay. All results are final-epoch top-1 over seeds 42--44; no checkpoint is selected. \pending{one large-scale cell (ImageNet-1k) if compute allows}
+\textbf{Networks, data, recipe.} ResNet-18, VGG-16 with batch normalisation, and MobileNetV2 \citep{he2016deep,simonyan2014very,sandler2018mobilenetv2} on CIFAR-100 \citep{krizhevsky2009learning}: a residual, a plain and a depthwise design. Every network in every arm is trained for 100 epochs with SGD (Nesterov momentum 0.9, learning rate 0.1 with cosine decay, weight decay $5\times10^{-4}$, batch 128, mixed precision); OTOv2 and HESSO use their own optimizers at the same learning rate, schedule, momentum and weight decay. All results are final-epoch top-1 over seeds 42--44; no checkpoint is selected. A larger-scale cell, ResNet-50 at $224\times224$ on ImageNet-100 with one seed at the 50\% budget, is reported in \cref{tab:scale}.
 
 \textbf{One run and retrained.} A method that changes widths during training produces two things: a trained network and a width vector. We report the first as \emph{one run}, and separately train a fresh network at the exported widths under the same recipe (\emph{retrained}). The retrained number compares architectures and nothing else; the difference between the two is what training through the edits contributed.
 
@@ -337,6 +339,13 @@ Growth can only matter where capacity is in the wrong place or where there is no
 
 \textbf{The measured rule.} \pending{Three regimes, three seeds: retrained and one-run accuracy against removal alone. From the logs (scripts/eval\_growth\_logs.py): how many births were confirmed and refused; in how many groups they landed and at what cost rank; the share of a candidate's gradient that transfers to held-out data; how long new units survived.}
 
+\begin{table}[t]
+\caption{ResNet-50 on ImageNet-100 at 50\% of the dense parameter count: final-epoch top-1 (\%), one seed.}
+\label{tab:scale}
+\centering\small
+\inputtable{scale}
+\end{table}
+
 \subsection{Forecasting}
 \label{sec:forecasting}
 The same controller runs unchanged on four forecasting backbones (a dilated TCN, PatchTST, iTransformer, TSMixer) on Weather, Electricity and Traffic at horizon 96, where budgets were swept down to each architecture's floor and a random-width control was run at every budget.
@@ -353,11 +362,11 @@ For each configuration \cref{tab:forecasting} reports the tightest budget at whi
 \pending{Reading of the table once it is regenerated from the checkpoints: how many configurations keep their budget when it is chosen on validation, how far below the dense count they sit, and in how many the retrained widths beat random widths beyond the seed spread.}
 
 \subsection{Cost}
-\Cref{tab:compute} gives the wall-clock training time of each arm relative to the dense run of the same seed on the same GPU model. Removal-only \method{} without candidates takes about 1.2 times the dense run, as OTOv2 does. Attaching $k=4$ candidates to every group raises that to between 1.2 and 1.9 times depending on the backbone, although they add only about 2\% to the parameters held in memory: candidates sit in every layer, including the early high-resolution ones. The runs shared GPUs with other jobs, so these ratios are indicative. \pending{the measured rule: about 35 extra forward passes per update by count; wall-clock to be measured.}
+\Cref{tab:compute} gives the wall-clock training time of each arm relative to the dense run of the same seed on the same GPU model. Removal-only \method{} without candidates takes about 1.2 times the dense run, as OTOv2 does. Attaching $k=4$ candidates to every group raises that to between 1.2 and 1.9 times depending on the backbone, although they add only about 2\% to the parameters held in memory: candidates sit in every layer, including the early high-resolution ones. \computenote{} \pending{the measured rule: about 35 extra forward passes per update by count; wall-clock to be measured.}
 
 \section{Limitations}
 \label{sec:limitations}
-The certificate is local: it bounds the chance of accepting an edit that does not lower the loss now, not the effect on final accuracy. The one-run networks of the measured variants train on 45{,}000 of the 50{,}000 training images, because 5{,}000 are withheld to measure edits; their retrained widths and every baseline use all 50{,}000. Forced removals follow a ranking score without a guarantee, and all removal-only results rest on that score. Groups normalised across the edited axis cannot carry silent candidates, which leaves only the feed-forward widths of a transformer editable. Experiments are on CIFAR-100 with three convolutional backbones \pending{and one large-scale cell}; three seeds resolve differences of roughly half a point and no finer.
+The certificate is local: it bounds the chance of accepting an edit that does not lower the loss now, not the effect on final accuracy. The one-run networks of the measured variants train on 45{,}000 of the 50{,}000 training images, because 5{,}000 are withheld to measure edits; their retrained widths and every baseline use all 50{,}000. Forced removals follow a ranking score without a guarantee, and all removal-only results rest on that score. Groups normalised across the edited axis cannot carry silent candidates, which leaves only the feed-forward widths of a transformer editable. Experiments are on CIFAR-100 with three convolutional backbones, plus one single-seed ImageNet-100 cell; three seeds resolve differences of roughly half a point and no finer.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -531,7 +540,7 @@ If $g\ge0$ the candidate has no first-order gain on held-out data. Otherwise the
 \end{table}
 
 \begin{table}[h]
-\caption{Wall-clock training time relative to the dense run of the same seed on the same GPU model (median; the superscript is the number of seeds for which such a pair exists). CIFAR-100, 85\% budget. Runs shared GPUs with other jobs.}
+\caption{Wall-clock training time relative to the dense run of the same seed on the same GPU model (median; the superscript is the number of seeds for which such a pair exists). CIFAR-100, 85\% budget. \computenote{}}
 \label{tab:compute}
 \centering\small
 \inputtable{compute}

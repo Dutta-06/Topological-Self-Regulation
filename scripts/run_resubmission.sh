@@ -6,6 +6,7 @@
 #   STAGES="1 3" bash scripts/run_resubmission.sh
 #   CONC=6 WORKERS=6 SEEDS="42 43 44" bash scripts/run_resubmission.sh
 #
+# Stages 7 (ImageNet-100), 8 (forecasting) and 9 (training-time measurement) are opt-in: STAGES="7".
 # CONC is the number of jobs sharing the GPU (one 48 GB card holds several of
 # these CIFAR runs; the data-loader CPUs are usually the limit: CONC * WORKERS
 # should not exceed the core count). The OTOv2 arm needs `pip install
@@ -24,6 +25,13 @@ if has 1; then
   echo "=== 1. uniform / random width controls at 85% (18 retrains) ==="
   $PY scripts/run_c2_from.py --specs results/sweep/specs/b85/*/*.json \
       --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
+  # MobileNetV2's removal-only widths were never retrained at 85%; the table has that cell
+  if ls results/ablations/mobilenetv2_cifar100/nobank_s4[234].pt >/dev/null 2>&1; then
+    $PY scripts/run_c2_from.py --arm nobank --ckpts results/ablations/mobilenetv2_cifar100/nobank_s4[234].pt \
+        --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
+  else
+    echo "  (no MobileNetV2 nobank checkpoints here: that retrained cell stays pending)"
+  fi
 fi
 
 if has 2; then
@@ -39,8 +47,12 @@ fi
 
 if has 3; then
   echo "=== 3. growth where only growth can help: mis-allocated start, and a budget at the dense count ==="
+  # measured growth at 85% on all three backbones (a row of the 85% table; ResNet-18 is also a gate regime)
+  $PY scripts/run_ablations.py --cells resnet18/cifar100 vgg16_bn/cifar100 mobilenet_v2/cifar100 --seeds $SEEDS \
+      --arms calibrated --c2-arms calibrated \
+      --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
   $PY scripts/run_ablations.py --cells resnet18/cifar100 --seeds $SEEDS \
-      --arms calibrated misalloc_calibrated --c2-arms calibrated misalloc_calibrated \
+      --arms misalloc_calibrated --c2-arms misalloc_calibrated \
       --concurrent "$CONC" --num-workers "$WORKERS" --data-root "$DATA"
   $PY scripts/run_ablations.py --cells resnet18/cifar100 --seeds $SEEDS --budget-ratio 1.0 \
       --arms calibrated --c2-arms calibrated --out-root results/ablations_b100 \
@@ -81,6 +93,18 @@ if has 7; then
   $PY scripts/run_budget_sweep.py --cells resnet50/imagenet100 --seeds ${IN100_SEEDS:-42} \
       --budgets ${IN100_BUDGETS:-0.5} --arms ref nobank hesso taylor_scratch isotaylor_scratch uniform randw \
       --concurrent "${IN100_CONC:-2}" --num-workers "${IN100_WORKERS:-8}" --data-root "$DATA"
+fi
+
+if has 9; then
+  # Opt-in, and only when NOTHING else is using the GPU: training time of every arm, one job at a
+  # time, ten epochs each. The campaign's own timings are useless for this because jobs share the GPU.
+  echo "=== 9. training-time measurement (run alone on the GPU) ==="
+  $PY scripts/run_ablations.py --cells resnet18/cifar100 mobilenet_v2/cifar100 --seeds 42 --epochs 10 \
+      --arms ref nobank off released calibrated free --c2-arms --out-root results/timing \
+      --concurrent 1 --num-workers "$WORKERS" --data-root "$DATA"
+  $PY scripts/run_budget_sweep.py --cells resnet18/cifar100 mobilenet_v2/cifar100 --seeds 42 --epochs 10 \
+      --budgets 0.85 --arms hesso oto --out-root results/timing/sweep --ref-root results/timing \
+      --concurrent 1 --num-workers "$WORKERS" --data-root "$DATA"
 fi
 
 if has 8; then

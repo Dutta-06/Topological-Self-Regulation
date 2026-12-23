@@ -382,10 +382,29 @@ def test_perseed_and_compute_tables(tmp_path):
     out = tmp_path / "tables"
     acc, _ = mk.load(tmp_path / "ablations")
     mk.perseed(acc, out)
-    mk.compute([tmp_path / "ablations"], out)
+    mk.compute([tmp_path / "ablations"], out, "Shared GPUs.")
+    assert (out / "compute_note.tex").read_text().splitlines()[-1] == r"\renewcommand{\computenote}{Shared GPUs.}"
     per = (out / "perseed.tex").read_text()
     assert r"\method{}, removal only & one run & 76.12 & 76.34 & 76.50 \\" in per
     assert r" & retrained & \pending{} & \pending{} & \pending{} \\" in per
     comp = (out / "compute.tex").read_text()
     assert r"\method{}, removal only (no candidates) & $1.25\times$\,\textsuperscript{2} \\" in comp
     assert r"OTOv2 & \pending{} \\" in comp
+    # a method with no driver for a backbone reads n/a, not pending
+    mb = tmp_path / "ablations" / "mobilenetv2_cifar100"
+    mb.mkdir()
+    (mb / "ref_s42.json").write_text(json.dumps({"arm": "ref", "kind": "ref", "seed": 42, "final_val_acc": 0.68}))
+    acc, par = mk.load(tmp_path / "ablations")
+    mk.budget85(acc, par, out)
+    oto = next(l for l in (out / "budget85.tex").read_text().splitlines() if l.startswith("OTOv2"))
+    assert oto.endswith(r"& n/a & n/a \\") and r"\pending{}" in oto
+    # the ImageNet-100 cell: one seed, pending until run
+    sw = tmp_path / "sweep"
+    for sub, arm, kind, name in (("ref", "ref", "ref", "ref_s42.json"), ("b50", "nobank", "c2", "nobank_c2_s42.json")):
+        d = sw / sub / "resnet50_imagenet100"
+        d.mkdir(parents=True)
+        (d / name).write_text(json.dumps({"arm": arm, "kind": kind, "seed": 42, "final_val_acc": 0.8012}))
+    mk.scale(sw, out)
+    sc = (out / "scale.tex").read_text()
+    assert r"Dense reference & $80.12$\,\textsuperscript{1} & --" in sc
+    assert r"\method{}, removal only & \pending{} & $80.12$\,\textsuperscript{1}" in sc
