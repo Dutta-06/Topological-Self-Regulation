@@ -363,3 +363,29 @@ def test_sweep_builds_the_imagenet100_cell(tmp_path):
     cmd = jobs[f"{cell}/taylor_scratch_c2_s42.pt"][1]
     assert cmd[cmd.index("--target-params") + 1] == str(int(dense * 0.5))
     assert len(refs) == 1
+
+
+def test_perseed_and_compute_tables(tmp_path):
+    import scripts.make_paper_tables as mk
+    abl = tmp_path / "ablations" / "resnet18_cifar100"
+    abl.mkdir(parents=True)
+
+    def rec(arm, kind, seed, acc, sec, gpu):
+        name = f"{arm}_s{seed}.json" if kind != "c2" else f"{arm}_c2_s{seed}.json"
+        (abl / name).write_text(json.dumps({"arm": arm, "kind": kind, "seed": seed, "final_val_acc": acc,
+                                            "train_seconds": sec, "gpu": gpu}))
+    for seed, gpu in ((42, "T4"), (43, "T4"), (44, "A100")):
+        rec("ref", "ref", seed, 0.77, 1000.0, gpu)
+    rec("nobank", "online", 42, 0.7612, 1200.0, "T4")       # same GPU as its reference: counted
+    rec("nobank", "online", 43, 0.7634, 1300.0, "T4")
+    rec("nobank", "online", 44, 0.7650, 400.0, "T4")        # reference ran on another GPU: not counted
+    out = tmp_path / "tables"
+    acc, _ = mk.load(tmp_path / "ablations")
+    mk.perseed(acc, out)
+    mk.compute([tmp_path / "ablations"], out)
+    per = (out / "perseed.tex").read_text()
+    assert r"\method{}, removal only & one run & 76.12 & 76.34 & 76.50 \\" in per
+    assert r" & retrained & \pending{} & \pending{} & \pending{} \\" in per
+    comp = (out / "compute.tex").read_text()
+    assert r"\method{}, removal only (no candidates) & $1.25\times$\,\textsuperscript{2} \\" in comp
+    assert r"OTOv2 & \pending{} \\" in comp

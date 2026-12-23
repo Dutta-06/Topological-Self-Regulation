@@ -339,10 +339,20 @@ Growth can only matter where capacity is in the wrong place or where there is no
 \subsection{Forecasting}
 \label{sec:forecasting}
 The same controller runs unchanged on four forecasting backbones (a dilated TCN, PatchTST, iTransformer, TSMixer) on Weather, Electricity and Traffic at horizon 96, where budgets were swept down to each architecture's floor and a random-width control was run at every budget.
-\pending{This section is to be regenerated with the budget of each configuration chosen on validation error (analysis.paper\_tables --knee-on val); the earlier tables chose it on the test error they then reported. Report: retrained widths against the dense reference and against random widths at the chosen budget, with seeds.}
+For each configuration \cref{tab:forecasting} reports the tightest budget at which the retrained widths stay within 3\% of the dense model's \emph{validation} error, and the test error there; choosing that budget on test error would make ``within 3\%'' true by construction.
+
+\begin{table*}[t]
+\caption{Forecasting at horizon 96: test MSE (lower is better) at the tightest budget whose retrained widths stay within 3\% of the dense model on validation MSE. \emph{Kept} is the share of parameters at that budget; \emph{vs dense} and \emph{vs random} are the relative change of the retrained widths against the dense model and against random widths of the same count. $^\dagger$A validity check failed for that row.}
+\label{tab:forecasting}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\inputtable{forecasting}
+\end{table*}
+
+\pending{Reading of the table once it is regenerated from the checkpoints: how many configurations keep their budget when it is chosen on validation, how far below the dense count they sit, and in how many the retrained widths beat random widths beyond the seed spread.}
 
 \subsection{Cost}
-A candidate bank of $k=4$ adds about 2\% to the parameter count held in memory and 5--10\% to training compute. The removal-only variant attaches no candidates and has no such overhead. \pending{measured overhead of the measured rule: about 35 extra forward passes per update by count; report wall-clock against a dense run.}
+\Cref{tab:compute} gives the wall-clock training time of each arm relative to the dense run of the same seed on the same GPU model. Removal-only \method{} without candidates takes about 1.2 times the dense run, as OTOv2 does. Attaching $k=4$ candidates to every group raises that to between 1.2 and 1.9 times depending on the backbone, although they add only about 2\% to the parameters held in memory: candidates sit in every layer, including the early high-resolution ones. The runs shared GPUs with other jobs, so these ratios are indicative. \pending{the measured rule: about 35 extra forward passes per update by count; wall-clock to be measured.}
 
 \section{Limitations}
 \label{sec:limitations}
@@ -508,6 +518,24 @@ If $g\ge0$ the candidate has no first-order gain on held-out data. Otherwise the
 
 \textbf{Without a budget.} The lowest-scoring unit of up to eight groups is measured individually on $M$; those whose upper bound of harm is below $\lambda\kappa_\ell$ are then switched off together on $S$ and removed only if the joint upper bound is below the summed threshold. Growth and removal are decided on the unedited network and may both be applied in one update; their interaction in that case is not measured.
 
-\pending{Still to add: per-seed tables; a decision-log case study; compute accounting for every arm.}
+\section{Per-Seed Results and Training Time}
+\label{app:perseed}
+
+\begin{table}[h]
+\caption{Every run behind \cref{tab:b85}: final-epoch top-1 (\%) per seed (s42, s43, s44).}
+\label{tab:perseed}
+\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\inputtable{perseed}
+\end{table}
+
+\begin{table}[h]
+\caption{Wall-clock training time relative to the dense run of the same seed on the same GPU model (median; the superscript is the number of seeds for which such a pair exists). CIFAR-100, 85\% budget. Runs shared GPUs with other jobs.}
+\label{tab:compute}
+\centering\small
+\inputtable{compute}
+\end{table}
+
+\pending{Still to add: per-seed tables for the tighter budgets; a decision-log case study of a measured-growth run.}
 
 \end{document}

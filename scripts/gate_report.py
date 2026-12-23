@@ -87,8 +87,8 @@ def newborns(root: Path, cell: str, arm: str) -> dict:
 def validity(roots) -> list:
     """Runs that may not be counted as they stand (criteria, section 2)."""
     issues = []
-    for root in roots:
-        for f in sorted(Path(root).glob("*/*.json")):
+    for root in dict.fromkeys(Path(r).resolve() for r in roots):     # each folder once
+        for f in sorted(root.glob("*/*.json")):
             try:
                 r = json.loads(f.read_text(encoding="utf-8"))
             except Exception:

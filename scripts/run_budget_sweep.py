@@ -115,7 +115,8 @@ def build(args):
                         (disc, [py, "-m", "bench.train_tsrx", "--arch", arch, "--dataset", ds, "--seed", str(seed),
                                 "--budget-ratio", str(b), "--max-prunes-per-update", str(args.max_prunes_per_update),
                                 "--budget-end-frac", str(args.budget_end_frac), "--out", str(disc)]
-                         + ONLINE[arm] + common, dict(meta0, arm=arm, kind="online")),
+                         + ONLINE[arm] + list(getattr(args, "tsrx_extra", None) or []) + common,
+                         dict(meta0, arm=arm, kind="online")),
                         c2_job(arm, disc)])
                 if "oto" in args.arms and arch in OTO_ARCHS and ds in OTO_DATASETS:
                     disc = cdir / f"oto_s{seed}.pt"
@@ -179,6 +180,8 @@ def main() -> None:
     ap.add_argument("--ref-root", default=str(ROOT / "results" / "ablations"),
                     help="reuse finished dense references found here (<cell>/ref_s<seed>.pt)")
     ap.add_argument("--stop-starting-after", type=float, default=None, metavar="HOURS")
+    ap.add_argument("--tsrx-extra", nargs=argparse.REMAINDER, default=None,
+                    help="everything after this flag is appended to every TSR discovery command. Must come last")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
 

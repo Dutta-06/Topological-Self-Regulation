@@ -57,3 +57,6 @@ paper/icml2027/*.aux
 paper/icml2027/*.bbl
 paper/icml2027/*.blg
 paper/icml2027/*.out
+
+# One-epoch preflight outputs (scripts/preflight.py)
+results/_preflight/

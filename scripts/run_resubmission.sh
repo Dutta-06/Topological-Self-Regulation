@@ -83,6 +83,15 @@ if has 7; then
       --concurrent "${IN100_CONC:-2}" --num-workers "${IN100_WORKERS:-8}" --data-root "$DATA"
 fi
 
+if has 8; then
+  # Opt-in: forecasting. Needs the stage-1 forecasting sweep (results/ts_sweep, results/ts_reference)
+  # on this machine. Re-reads every budget's knee on VALIDATION error, then runs the extra seeds and
+  # random-width draws at any knee that moved; runs at knees that did not move are reused.
+  echo "=== 8. forecasting: knees chosen on validation error ==="
+  $PY -m analysis.paper_tables --knee-report || true
+  KNEE_ON=val STAGES="2 3" PY="$PY" bash scripts/campaign.sh
+fi
+
 if has 5; then
   echo "=== 5. tables ==="
   $PY scripts/eval_ablations.py --metric final --markdown reports/ABLATIONS_WITH_CONTROLS.md > /dev/null

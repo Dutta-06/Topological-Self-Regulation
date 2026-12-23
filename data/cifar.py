@@ -12,10 +12,11 @@ test split). Augmentation is applied to train only; eval uses center crop +
 normalization so that accuracy numbers are clean and reproducible.
 """
 
+import os
 from typing import Tuple
 
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, TensorDataset
 import torchvision
 import torchvision.transforms as T
 
@@ -70,8 +71,20 @@ def _make_loaders(
 ) -> Tuple[DataLoader, DataLoader]:
     train_tf, eval_tf = _build_transforms(mean, std, augmentation)
 
-    train_set = dataset_cls(root=root, train=True, download=True, transform=train_tf)
-    val_set = dataset_cls(root=root, train=False, download=True, transform=eval_tf)
+    synthetic = os.environ.get("TSR_SYNTHETIC_DATA")
+    if synthetic:
+        # Pipeline checks only (scripts/preflight.py --synthetic): random images and labels in
+        # CIFAR's shape, so every driver runs where the dataset cannot be downloaded.
+        n = int(synthetic)
+        classes = 10 if dataset_cls is torchvision.datasets.CIFAR10 else 100
+        g = torch.Generator().manual_seed(0)
+        print(f"!! TSR_SYNTHETIC_DATA={n}: training on RANDOM data. Results are meaningless.", flush=True)
+        train_set = TensorDataset(torch.randn(n, 3, 32, 32, generator=g), torch.randint(0, classes, (n,), generator=g))
+        val_set = TensorDataset(torch.randn(n // 5, 3, 32, 32, generator=g),
+                                torch.randint(0, classes, (n // 5,), generator=g))
+    else:
+        train_set = dataset_cls(root=root, train=True, download=True, transform=train_tf)
+        val_set = dataset_cls(root=root, train=False, download=True, transform=eval_tf)
 
     pin = torch.cuda.is_available()
     # Persistent training workers: on Windows every worker is a spawned

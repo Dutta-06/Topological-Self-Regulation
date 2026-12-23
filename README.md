@@ -119,6 +119,9 @@ python scripts/make_width_controls.py --match results/ablations/*/free_s*.json  
 pip install --target third_party/oto3 --no-deps only_train_once==3.0.1 && pip install onnx pydot graphviz
 python scripts/run_budget_sweep.py --arms ref hesso isotaylor_scratch
 
+# Before the long runs: one epoch of every driver, table and report on this machine (about 15 short jobs)
+python scripts/preflight.py
+
 # Everything above, in order, on one GPU (resumable)
 CONC=4 bash scripts/run_resubmission.sh
 
